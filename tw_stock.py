@@ -726,39 +726,62 @@ def adjust_by_sv(a, s, w, momentum):
     return s, w
 
 
-def plan_v2(a):
-    """推薦 / 潛力股的進出場價。回測後停損放寬到 2.5 倍平均波動、目標 2 / 3.5 倍（原本停損太近）"""
+def plan_v2(a, sk=2.5):
+    """推薦 / 潛力股的進出場價：停損 sk 倍平均波動（潛力 2.5、推薦 2）、目標 2 / 3.5 倍"""
     p = trade_plan(a, "potential")
     A = a["atr"]; mid = (p["entry_lo"] + p["entry_hi"]) / 2
-    stop, t1, t2 = mid - 2.5 * A, mid + 2 * A, mid + 3.5 * A
+    stop, t1, t2 = mid - sk * A, mid + 2 * A, mid + 3.5 * A
     return {**p, "stop": rnd(stop, "down"), "t1": rnd(t1, "up"), "t2": rnd(t2, "up"), "rr": round((t1 - mid) / (mid - stop), 2),
             "stop_pct": round((stop / mid - 1) * 100, 1), "t1_pct": round((t1 / mid - 1) * 100, 1)}
 
 
+def plan_mom(a):
+    """今日推薦的進出場價：以現價為中心（推薦股常在月線下方，用月線算會偏離現價），
+    進場區 現價 -0.5 ~ +0.2 倍平均波動，停損 1.5 倍，目標 2 / 3.5 倍（回測 60 天平均每筆 +0.81%）"""
+    A, c = a["atr"], a["close"]
+    lo, hi = c - 0.5 * A, c + 0.2 * A
+    mid = (lo + hi) / 2
+    stop, t1, t2 = mid - 1.5 * A, mid + 2 * A, mid + 3.5 * A
+    return {"entry_lo": rnd(lo, "down"), "entry_hi": rnd(hi, "up"), "stop": rnd(stop, "down"), "t1": rnd(t1, "up"), "t2": rnd(t2, "up"),
+            "rr": round((t1 - mid) / (mid - stop), 2), "stop_pct": round((stop / mid - 1) * 100, 1), "t1_pct": round((t1 / mid - 1) * 100, 1)}
+
+
 def pick_momentum(latest, use_sv=True):
-    """今日推薦：多頭趨勢中回檔到月線附近、法人正在買的股票（買在回檔，不追高）。
-    回測 59 天：原本「追強勢股」平均每筆 -0.52%，改成這個 +0.98%"""
-    rows = []
+    """今日推薦（11/2 改版）：外資在買、今天法人也在買、離 60 日高點還遠、近 20 天沒漲太多。
+    依據：120 天因子分析，外資買超是唯一在多空都有效的因子；接近前高、近期漲多的股票之後表現較差。
+    回測 60 天平均每筆 +0.81%（前後兩段都為正），優於 10/28 版的 +0.39%"""
+    U = []
     for a in latest:
-        if not liquid(a) or not a["ma60"] or not a["ma20"]:
+        if not liquid(a) or not a["ma60"] or a["f5"] <= 0:
             continue
-        c, m20, m60 = a["close"], a["ma20"], a["ma60"]
-        bias = (c / m20 - 1) * 100
-        inst5 = a["f5"] + a["t5"]
-        if not (m20 > m60 and c > m60 and -5 <= bias <= 0 and inst5 > 0):
-            continue
+        ins = INST.get(a["code"]) or []
+        a["_inst1"] = ins[-1][1] + ins[-1][2] if ins and ins[-1][0] == a["date"] else 0
+        U.append(a)
+    if not U:
+        return []
+
+    def rk(xs):
+        o = sorted(range(len(xs)), key=lambda i: xs[i]); r = [0.0] * len(xs)
+        for k, i in enumerate(o): r[i] = k / max(len(xs) - 1, 1)
+        return r
+    f1 = rk([a["f5"] / max(a["vma20"], 1) for a in U]); f2 = rk([a["_inst1"] / max(a["vma20"], 1) for a in U])
+    f3 = rk([a["close"] / a["high60"] for a in U]); f4 = rk([a["ret20"] or 0 for a in U])
+    sc = [x1 + x2 - x3 - x4 for x1, x2, x3, x4 in zip(f1, f2, f3, f4)]
+    rows = []
+    for i in sorted(range(len(U)), key=lambda i: -sc[i]):
+        a = U[i]
         if use_sv and sv_of(a)["verdict"] == "疑似炒作":
             continue
-        why = [f"多頭趨勢：月線 {m20:.2f} 在季線 {m60:.2f} 之上", f"回檔到月線附近（乖離 {bias:.1f}%），不是追高",
-               f"外資+投信 5 日買超 {inst5:,} 張"]
-        if a["trust_streak"] >= 2: why.append(f"投信連買 {a['trust_streak']} 天")
-        if a["rsi"] is not None: why.append(f"RSI {a['rsi']:.0f}" + ("，還沒過熱" if a["rsi"] < 60 else ""))
+        why = [f"外資 5 日買超 {a['f5']:,} 張"]
+        if a["_inst1"] > 0: why.append(f"今天法人又買超 {a['_inst1']:,} 張")
+        why.append(f"離 60 日高點還有 {(1 - a['close'] / a['high60']) * 100:.1f}%，沒有買在高點")
+        if a["ret20"] is not None: why.append(f"近 20 日 {a['ret20']:+.1f}%" + ("，還沒漲過頭" if a["ret20"] < 10 else ""))
         if use_sv:
             why += [f"新聞題材：{t}" for t in themes_for(a["code"])]
-        ratio = inst5 / max(a["vma20"] or 1, 1)
-        rows.append((ratio, min(99, int(60 + min(ratio, 1) * 30 + (a["rsi"] is not None and a["rsi"] < 50) * 5 + (bool(a["ma20_prev5"]) and m20 > a["ma20_prev5"]) * 4)), a, why))
-    rows.sort(key=lambda x: -x[0])
-    return [(sc, a, w) for _, sc, a, w in rows[:12]]
+        rows.append((max(1, min(99, int(50 + sc[i] * 22))), a, why))
+        if len(rows) >= 12:
+            break
+    return rows
 
 
 def pick_potential(latest, excl, use_sv=True):
@@ -841,7 +864,7 @@ def build_report(taiex, last_date):
         "generated": tw_now().strftime("%Y-%m-%d %H:%M"),
         "market": market,
         "breadth": {"up": up, "down": down, "flat": len(latest) - up - down},
-        "momentum": [with_sv(pack(a, plan_v2(a), s, w), a) for s, a, w in mom],
+        "momentum": [with_sv(pack(a, plan_mom(a), s, w), a) for s, a, w in mom],
         "potential": [with_sv(pack(a, plan_v2(a), s, w), a) for s, a, w in pot],
         "news": {k: NEWS.get(k) for k in ("date", "market", "global", "themes", "headlines")} if NEWS else None,
         "gainers": [simple(a) for a in gainers],
@@ -1814,8 +1837,8 @@ def daytrade_plan(o, atr):
     # 停損放寬到 1 倍平均波動（原本 0.3 倍太近，容易被洗出場）
     pad = max(atr * 1.0, tick(o["pp"]) * 2)
     pp, r1, r2, s1, s2 = o["pp"], o["r1"], o["r2"], o["s1"], o["s2"]
-    if o["trend"] == "偏空":
-        # 回測：做空和「突破追買」扣成本後都是賠的，偏空時不建議當沖
+    if o["trend"] == "偏空" or MKT_MOOD == "空頭":
+        # 回測：做空和「突破追買」扣成本後都是賠的；大盤空頭時低接勝率只有 23%，暫停當沖建議
         return None
     if o["trend"] == "偏多":
         p = {"side": "多", "mode": "dip", "title": "拉回買（做多）", "entry": rnd(pp, "down"), "stop": rnd(pp - pad, "down"), "t1": r1, "t2": r2,
@@ -1920,7 +1943,7 @@ def backfill(series, days=40):
             latest = [a for a in (analyze(c) for c in trunc) if a and a["date"] == d]
             mom = pick_momentum(latest, use_sv=False)
             pot = pick_potential(latest, {a["code"] for _, a, _ in mom}, use_sv=False)
-            out += [track_rec(d, "momentum", {**a, "plan": plan_v2(a)}, True) for _, a, _ in mom]
+            out += [track_rec(d, "momentum", {**a, "plan": plan_mom(a)}, True) for _, a, _ in mom]
             out += [track_rec(d, "potential", {**a, "plan": plan_v2(a)}, True) for _, a, _ in pot]
             out += [track_rec(d, "daytrade", x, True) for x in daytrade_list(latest) if x.get("plan")]
     finally:
@@ -1929,7 +1952,7 @@ def backfill(series, days=40):
     return out
 
 
-TRACK_VER = 2   # 規則改版就加 1，舊紀錄會用新規則重算
+TRACK_VER = 3   # 規則改版就加 1，舊紀錄會用新規則重算
 
 
 def update_track(rep):
@@ -2781,7 +2804,7 @@ function render(){
   if(TAB==='all'&&$('#alist')){$('#tabs').innerHTML=tabsHTML(tabs);fillAll();return}
   let h='';
   const bear=['空頭','短線轉弱'].includes(R.market.mood)?`<div class="status down" style="margin-bottom:12px">⚠️ 大盤目前為「${R.market.mood}」，個股推薦成功率會下降，${R.market.position}。</div>`:'';
-  if(TAB==='momentum'){h=bear+trBrief('momentum')+chartToggle()+`<p class="sub">多頭回檔買點：趨勢向上（月線在季線之上）、股價回到月線附近、外資和投信正在買。買在回檔、不追高，持有約 1～2 週，嚴守停損。</p>
+  if(TAB==='momentum'){h=bear+trBrief('momentum')+chartToggle()+`<p class="sub">外資買超、沒漲過頭的股票：外資近 5 天在買、今天法人也在買、離 60 日高點還有距離、近 20 天沒有大漲。持有約 1～2 週，嚴守停損。<span class="click" style="color:var(--acc)" onclick="TAB='track';render()">（為什麼這樣選？）</span></p>
     <div class="stocks">${R.momentum.map(stockCard).join('')||'<div class=mut>今日無符合條件的股票（大盤偏弱時正常）</div>'}</div>`}
   else if(TAB==='potential'){h=bear+trBrief('potential')+chartToggle()+`<p class="sub">蓄勢待發：剛站上月線、布林收斂、法人默默佈局，尚未大漲。適合分批佈局、中線持有。</p>
     <div class="stocks">${R.potential.map(stockCard).join('')||'<div class=mut>今日無符合條件的股票</div>'}</div>`}
@@ -2795,6 +2818,7 @@ function render(){
     h=`<div class="status down" style="margin-bottom:10px;color:var(--bad)">⚠️ 當沖風險非常高：一天內就要買賣完，股價一下跌可能虧很多，還要付手續費和證交稅（當沖證交稅 0.15%）。新手建議先在股票小學堂練習，不要直接上場。</div>
     <p class="sub">可以現股當沖、成交量大、波動夠的股票（已排除處置股）。每檔都列出「幾點、什麼價位進場」、停損、停利和最晚出場時間。價位是用昨天的最高、最低、收盤算出的樞紐點 PP / R1 / R2 / S1 / S2。</p>
     ${trBrief('daytrade')}
+    ${!L.length&&R.market.mood==='空頭'?'<div class="status down">📉 大盤目前「空頭」：回測顯示空頭時當沖低接勝率只有 23%、平均每筆 −0.97%，所以今天暫停當沖建議。等大盤轉回震盪或多頭再恢復。</div>':''}
     <div class="stocks">${L.map(r=>{const Lv=LIVE[r.code],nd=Lv&&Lv.d&&Lv.price&&Lv.d>R.date.replace(/-/g,''),p=nd?Lv.price:r.close,c=nd&&Lv.chg_pct!=null?Lv.chg_pct:r.chg_pct;
       return `<div class="card click" onclick="lookup('${r.code}')"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><b>${r.name} <span class="mut">${r.code}</span></b>
       <div><span class="${r.trend==='偏多'?'up':r.trend==='偏空'?'down':''}">${r.trend}</span> <span class="mut" style="font-size:12px">${r.susp?'只能先買後賣':'可雙向'}</span></div></div>
@@ -2845,7 +2869,7 @@ function tabsHTML(tabs){return tabs.map(t=>`<button class="tab ${TAB===t[0]?'on'
 let AQ='',AI='',AS='chg',AN=100,AV='',AGR='';
 let NK='';
 // ---------------- 建議準確度：每天的建議 vs 之後的實際價格
-const TRACK_NOTE='📌 10/28 依回測結果改了規則：推薦改選「多頭回檔＋法人買」、停損放寬，當沖取消做空和突破追買。下面的回測都是用新規則重算的。<br>';
+const TRACK_NOTE='📌 11/2 依上週檢討再改版：推薦改選「外資買超＋沒漲過頭」，大盤空頭時暫停當沖。下面的回測都是用新規則重算的。<br>';
 const TRK_NAME={momentum:'🔥 今日推薦',potential:'💎 潛力股',daytrade:'⚡ 當沖'};
 let TRK='daytrade',TRD='';
 function trLastDate(){const t=R.track||[];return t.length?t.reduce((m,r)=>r.d>m?r.d:m,''):''}
@@ -2892,12 +2916,19 @@ function trTypes(T){const g={};T.forEach(r=>{(g[r.p.title]=g[r.p.title]||[]).pus
   const amb=T.filter(r=>evalDT(r).txt.startsWith('同一天')).length;
   return `<div class="card" style="padding:10px;margin-bottom:8px;font-size:13px"><b>依做法分開看：</b>${Object.entries(g).map(([k,rs])=>{const t=trStats(rs);return `<div>・${k}：進場 ${t.en} 次，勝率 <b>${t.wr!=null?f(t.wr,0)+'%':'-'}</b>，平均 <b class="${cls(t.avg)}">${t.avg!=null?sg(t.avg)+f(t.avg,2)+'%':'-'}</b></div>`}).join('')}
     ${amb?`<div class="mut" style="font-size:12px;margin-top:4px">其中 ${amb} 筆是同一天碰到停損又碰到目標（只看日線分不出先後），都保守算成賠。實際上可能有一部分是先賺到目標。</div>`:''}</div>`}
+function whyPanel(){return `<details class="card" style="padding:10px;margin-bottom:10px;font-size:13.5px;line-height:1.75"><summary><b>🧭 股價走向是依照什麼？（120 天資料分析，11/2 更新）</b></summary>
+  <p><b>1. 大盤是最大的單一因素，但大部分漲跌事前很難預測。</b>個股和大盤同方向的比例約 63%，大盤能解釋個股漲跌的約 11%，其他大部分來自個股自己的消息（財報、訂單、國外股市等）。</p>
+  <p><b>2. 外資買超是唯一在多頭、空頭都有效的因子。</b>外資近 5 天買最多的 20% 股票，之後 5 天比買最少的 20% 多漲約 0.6%。大盤偏弱時，「今天法人買超」更有用（多漲約 1.4%）。</p>
+  <p><b>3. 已經漲很多、接近前高的股票，之後表現比較差。</b>離 60 日高點最近的 20% 股票，之後 5 天比離最遠的少漲約 1%；大盤偏弱時，近 20 天漲最多的股票跌得最兇。</p>
+  <p><b>4. 投信買超、成交量放大、RSI 高低，對之後漲跌幾乎沒有幫助。</b></p>
+  <p><b>上週檢討（10/27～10/30）：</b>大盤三天跌 1.9%，推薦股結束的 6 筆全部停損、平均 −9%，潛力股 5 筆只賺 1 筆；但這些股票相對大盤只多跌 0.2～0.7%，主要是跟著大盤一起跌。所以這次改成：推薦改選外資買超、沒漲過頭的股票，停損收緊到 1.5 倍波動（每筆虧損變小）；大盤空頭時暫停當沖。</p>
+  <p class="mut" style="font-size:12px">這些因子的預測力都不大（最好和最差的 20% 只差 0.5～1.5%），所以一定要分散買、照停損走，不要重壓單一股票。</p></details>`}
 function trackTab(){const T=(R.track||[]).filter(r=>r.k===TRK),ds=[...new Set(T.map(r=>r.d))].sort().reverse();
   const evd=ds.filter(d=>T.some(r=>r.d===d&&trEval(r).st!=='wait'));if(!TRD||!ds.includes(TRD))TRD=evd[0]||ds[0]||'';
   const all=trStats(T),real=trStats(T.filter(r=>!r.bt)),bt=T.some(r=>r.bt),day=T.filter(r=>r.d===TRD),dst=trStats(day);
   const tag={win:['賺','ok'],loss:['賠','bad'],none:['未進場',''],open:['進行中','warn'],wait:['等待開盤','']};
   const box=(t,v,c='')=>`<div class="card" style="padding:8px;text-align:center"><small class="mut">${t}</small><div style="font-size:20px;font-weight:800" class="${c}">${v}</div></div>`;
-  return `<p class="sub">把每天的建議記下來，等之後真的開盤，用實際的 開盤 / 最高 / 最低 / 收盤 價格檢查：有沒有到進場價？先碰到目標還是停損？賺賠多少（已扣手續費和稅）。勝率高、平均報酬是正的，代表這類建議比較有參考價值。</p>
+  return whyPanel()+`<p class="sub">把每天的建議記下來，等之後真的開盤，用實際的 開盤 / 最高 / 最低 / 收盤 價格檢查：有沒有到進場價？先碰到目標還是停損？賺賠多少（已扣手續費和稅）。勝率高、平均報酬是正的，代表這類建議比較有參考價值。</p>
     <div class="chips">${Object.keys(TRK_NAME).map(k=>`<button class="tab ${TRK===k?'on':''}" onclick="TRK='${k}';TRD='';render()">${TRK_NAME[k]}</button>`).join('')}</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">${box('建議數',all.n)}${box('有進場',all.en)}${box('勝率',all.wr!=null?f(all.wr,0)+'%':'-',all.wr>=50?'up':'down')}${box('平均每筆',all.avg!=null?sg(all.avg)+f(all.avg,2)+'%':'-',cls(all.avg))}</div>
     <div class="mut" style="font-size:12px">${TRACK_NOTE}近 ${ds.length} 個建議日｜賺 ${all.w}、賠 ${all.lo}、沒進場 ${all.no}、進行中 ${all.op}${bt?`｜其中前 ${[...new Set(T.filter(r=>r.bt).map(r=>r.d))].length} 天是「回測」：用當時的價格回推會給的建議；正式紀錄 ${real.n} 筆，勝率 ${real.wr!=null?f(real.wr,0)+'%':'累積中'}`:''}
@@ -3158,7 +3189,7 @@ function dtSection(d){
   const st=!t.listed?'<b class="down">不可現股當沖</b>':t.dispose?'<b class="down">處置中，當沖受限制</b>':t.susp?'<b>只能先買後賣</b>（暫停先賣後買）':'<b class="up">可以雙向現股當沖</b>';
   return `<div class="sec"><h3>當沖資訊</h3><div style="font-size:14px">${st}</div>${kv2([['昨日當沖比',t.ratio!=null?f(t.ratio,1)+'%':'-',t.ratio>=35?'c-warn':''],['平均波動',yi(t.atr_pct,'%')],['樞紐 PP',f(t.pp)],
     ['壓力 R1',f(t.r1),'up'],['壓力 R2',f(t.r2),'up'],['支撐 S1',f(t.s1),'down'],['支撐 S2',f(t.s2),'down']])}
-    ${t.plan?'<h3 style="margin-top:12px">今日當沖計畫</h3>'+dtPlan(Object.assign({code:d.code},t)):t.listed&&!t.dispose?'<div class="status down" style="margin-top:8px">📉 法人在賣、趨勢偏空：今天不建議當沖（回測顯示做空扣成本後是賠的）</div>':''}
+    ${t.plan?'<h3 style="margin-top:12px">今日當沖計畫</h3>'+dtPlan(Object.assign({code:d.code},t)):t.listed&&!t.dispose?`<div class="status down" style="margin-top:8px">📉 ${R.market.mood==='空頭'?'大盤空頭：暫停當沖建議（回測空頭時當沖勝率只有 23%）':'法人在賣、趨勢偏空：今天不建議當沖（回測顯示做空扣成本後是賠的）'}</div>`:''}
     <div class="mut" style="font-size:12px;margin-top:6px">樞紐點用昨天的最高、最低、收盤計算：站上 PP 偏多、跌破 PP 偏空。當沖風險很高，新手請先在股票小學堂練習。</div></div>`
 }
 function dtLive(r,p){
