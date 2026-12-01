@@ -217,7 +217,11 @@ const D2R=Math.PI/180, R2D=180/Math.PI;
 const norm=a=>((a%360)+360)%360;
 const T=s=>s+'︎';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function fmtDeg(lon){const s=Math.floor(lon/30);let d=lon-s*30;let deg=Math.floor(d);let min=Math.round((d-deg)*60);if(min===60){min=0;deg++;}return {s,txt:`${String(deg).padStart(2,' ')}°${String(min).padStart(2,'0')}′`};}
+function fmtDeg(lon){const p2=n=>String(n).padStart(2,'0');
+  const tot=Math.round(norm(lon)*3600)%1296000;const s=Math.floor(tot/108000);const r=tot-s*108000;
+  const deg=Math.floor(r/3600),min=Math.floor((r%3600)/60),sec=r%60;
+  const tm=Math.round(norm(lon)*60)%21600;const sm=tm%1800;
+  return {s,txt:`${p2(deg)}°${p2(min)}′${p2(sec)}″`,short:`${Math.floor(sm/60)}°${p2(sm%60)}`};}
 
 /* ---- 時區 ---- */
 function tzOffsetMin(utcMs,tz){
@@ -349,7 +353,7 @@ function render(chart,o){
     const [gx,gy]=P(d,R2-30);
     s+=`<text class="pg" x="${f(gx)}" y="${f(gy)}" text-anchor="middle" dominant-baseline="central">${T(p.g)}</text>`;
     const fd=fmtDeg(p.lon);const [qx,qy]=P(d,R2-52);
-    s+=`<text class="pd" x="${f(qx)}" y="${f(qy)}" text-anchor="middle" dominant-baseline="central">${fd.txt.trim().replace('′','')}${p.retro?'R':''}</text>`;
+    s+=`<text class="pd" x="${f(qx)}" y="${f(qy)}" text-anchor="middle" dominant-baseline="central">${fd.short}${p.retro?'R':''}</text>`;
     const [ax,ay]=P(p.lon,R3);s+=`<circle class="dot" cx="${f(ax)}" cy="${f(ay)}" r="2"/>`;
   });
   svg.innerHTML=s;
