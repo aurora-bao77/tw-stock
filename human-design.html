@@ -1,3 +1,4 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="apple-touch-icon" href="../icon-192.png">
 <title>人類圖排盤</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +26,8 @@
   --ink:#e8e9ee; --red:#ff6b72; --accent:#8fa0ff; --off:#343946; --center-off:#232731;
   --c-yellow:#d7b23a; --c-green:#57955a; --c-brown:#9c7550; --c-red:#c4483f; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6}
 .wrap{max-width:1120px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
 h1{font-family:var(--f-display);font-size:1.9rem;margin:0;letter-spacing:.04em;text-wrap:balance}
 h2{font-family:var(--f-display);font-size:1.15rem;margin:0 0 10px;text-wrap:balance}
@@ -68,6 +70,7 @@ table.pl td.h{color:var(--muted);font-size:.78rem;text-align:right;white-space:n
 @media (max-width:520px){.chart{grid-template-columns:1fr}}
 </style>
 
+</head><body>
 <div class="wrap">
   <header>
     <h1>人類圖排盤</h1>
@@ -315,3 +318,4 @@ $("f").addEventListener("submit",e=>{
 if(window.Astronomy)render(init,!saved);
 else{$("msg").textContent="天文計算程式庫載入失敗，請檢查網路後重新整理。";$("msg").hidden=false;}
 </script>
+</body></html>

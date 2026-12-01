@@ -9,6 +9,7 @@
 - **英文重新出發**：`https://aurora-bao77.github.io/tw-stock/english/`（給想重新學英文的大人：先學自然發音，再整句學生活英文、跟讀、間隔複習）
   - 口說評分（聽完說說看）用瀏覽器的語音辨識，請用 Chrome 或 Safari 打開網站版；在 Claude 裡打開時不能用麥克風，會改成自己念。
   - 「聊天」分頁的 AI 英文夥伴 Emma 用 Claude 回答，需在 Claude App 或 claude.ai 打開才能聊；GitHub 網站版其他功能都能用。
+- **人類圖排盤**：`https://aurora-bao77.github.io/tw-stock/human-design/`（輸入出生日期、時間、時區，算出身體圖、類型、權威、人生角色、通道與輪迴交叉）
 - **Android App**：安裝 `TwStock.apk`，可看盤中即時五檔，並在背景收到買賣點通知。
 
 ## 自動更新
