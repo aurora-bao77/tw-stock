@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>星盤計算機</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Symbols:wght@400;600&family=Noto+Sans+Symbols+2&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<style>
+/* 版面：左側輸入面板＋右側星盤圓盤，下方為行星表、宮位、相位與解讀；窄螢幕改單欄。風格：星盤儀（藍墨＋黃銅刻度） */
+:root{
+  --bg:#eef1f7;--surface:#ffffff;--ink:#1b2340;--muted:#5a6383;--line:#cdd3e2;--soft:#f5f7fb;
+  --brass:#946c1c;--fire:#c4452f;--earth:#55752a;--air:#1f7f93;--water:#4a51b5;
+  --harm:#2f6fcf;--tense:#c23b3b;--conj:#946c1c;
+  --f-display:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --f-glyph:"Noto Sans Symbols","Noto Sans Symbols 2","Segoe UI Symbol","Apple Symbols",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1427;--surface:#151d35;--ink:#e6e9f4;--muted:#9ba4c3;--line:#2b3555;--soft:#1a2340;
+  --brass:#d6ad58;--fire:#ef7a62;--earth:#9cc163;--air:#5cc3d6;--water:#949cff;
+  --harm:#6ea4ff;--tense:#ff6f6f;--conj:#d6ad58;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1427;--surface:#151d35;--ink:#e6e9f4;--muted:#9ba4c3;--line:#2b3555;--soft:#1a2340;
+  --brass:#d6ad58;--fire:#ef7a62;--earth:#9cc163;--air:#5cc3d6;--water:#949cff;
+  --harm:#6ea4ff;--tense:#ff6f6f;--conj:#d6ad58;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:28px}
+header h1{font-family:var(--f-display);font-weight:700;font-size:2rem;margin:0;letter-spacing:.04em;text-wrap:balance}
+header p{margin:.3rem 0 0;color:var(--muted);max-width:62ch}
+.glyph{font-family:var(--f-glyph);font-variant-emoji:text}
+.top{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+form{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px;display:grid;gap:14px}
+label{display:grid;gap:4px;font-size:.85rem;color:var(--muted);font-weight:500}
+input,select{font:inherit;font-size:.95rem;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.check{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:.9rem}
+.check input{width:auto}
+button{font:inherit;font-weight:700;letter-spacing:.08em;background:var(--ink);color:var(--surface);border:0;border-radius:6px;padding:11px;cursor:pointer}
+button:hover{opacity:.9}
+.hint{font-size:.8rem;color:var(--muted);margin:0}
+.chartbox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:10px;min-width:0}
+.chartbox svg{width:100%;max-width:640px;height:auto;margin:0 auto;display:block}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.88rem;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:500}
+.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.big3 div{border-top:2px solid var(--brass);padding-top:6px}
+.big3 small{display:block;color:var(--muted);font-size:.75rem;letter-spacing:.12em}
+.big3 strong{font-family:var(--f-display);font-size:1.15rem}
+section h2{font-family:var(--f-display);font-size:1.25rem;margin:0 0 10px;letter-spacing:.04em}
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px}
+@media (max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:7px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.72rem;letter-spacing:.12em;color:var(--muted);font-weight:500;background:var(--soft)}
+tr:last-child td{border-bottom:0}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.rx{color:var(--tense);font-family:var(--f-mono);font-size:.8rem;margin-left:4px}
+.el-火{color:var(--fire)}.el-土{color:var(--earth)}.el-風{color:var(--air)}.el-水{color:var(--water)}
+.bars{display:grid;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.bar{display:grid;grid-template-columns:3.2em 1fr 1.6em;align-items:center;gap:10px;font-size:.88rem}
+.bar i{display:block;height:10px;border-radius:5px;background:currentColor;opacity:.8}
+.bar .track{background:var(--soft);border-radius:5px}
+.bar .n{font-family:var(--f-mono);text-align:right}
+.reading{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.reading article{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.reading h3{margin:0 0 4px;font-size:1rem;font-family:var(--f-display)}
+.reading p{margin:0;font-size:.9rem;color:var(--muted)}
+.asp-harm{color:var(--harm)}.asp-tense{color:var(--tense)}.asp-conj{color:var(--conj)}
+.notice{background:var(--soft);border-left:3px solid var(--brass);padding:10px 14px;font-size:.88rem;border-radius:0 6px 6px 0}
+.err{border-left-color:var(--tense)}
+/* SVG */
+.z-火{fill:var(--fire)}.z-土{fill:var(--earth)}.z-風{fill:var(--air)}.z-水{fill:var(--water)}
+svg .ring{fill:none;stroke:var(--line);stroke-width:1}
+svg .ringstrong{fill:none;stroke:var(--ink);stroke-width:1.2}
+svg .band{fill:var(--soft)}
+svg .tick{stroke:var(--muted);stroke-width:.6}
+svg .cusp{stroke:var(--muted);stroke-width:.8}
+svg .axis{stroke:var(--ink);stroke-width:1.8}
+svg .hnum{fill:var(--muted);font-family:var(--f-mono);font-size:10px}
+svg .pg{fill:var(--ink);font-family:var(--f-glyph);font-size:19px}
+svg .pd{fill:var(--muted);font-family:var(--f-mono);font-size:9px}
+svg .axlbl{fill:var(--ink);font-family:var(--f-mono);font-size:11px;font-weight:600}
+svg .lead{stroke:var(--muted);stroke-width:.5}
+svg .dot{fill:var(--ink)}
+svg .al-harm{stroke:var(--harm)}svg .al-tense{stroke:var(--tense)}svg .al-conj{stroke:var(--conj)}
+footer{color:var(--muted);font-size:.8rem}
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>星盤計算機</h1>
+    <p>輸入出生日期、時間與地點，計算本命盤：十大行星與北交點位置、上升與天頂、宮位、相位，並附上簡要解讀。行星位置用 astronomy-engine 天文曆計算，精度約 1 角分。</p>
+  </header>
+
+  <div class="top">
+    <form id="f" autocomplete="off">
+      <label for="name">姓名（選填）<input id="name" placeholder="例如：小明"></label>
+      <div class="row2">
+        <label for="date">出生日期<input id="date" type="date" required min="1800-01-01" max="2199-12-31"></label>
+        <label for="time">出生時間<input id="time" type="time" required></label>
+      </div>
+      <label class="check" for="notime"><input id="notime" type="checkbox"> 不知道出生時間（以中午計算，不顯示宮位與上升）</label>
+      <label for="city">出生地點
+        <select id="city"></select>
+      </label>
+      <div id="custom" class="row3" hidden>
+        <label for="lat">緯度<input id="lat" type="number" step="0.0001" min="-89.9" max="89.9" placeholder="25.03"></label>
+        <label for="lon">經度<input id="lon" type="number" step="0.0001" min="-180" max="180" placeholder="121.56"></label>
+        <label for="utc">UTC 時差<input id="utc" type="number" step="0.25" min="-12" max="14" placeholder="8"></label>
+      </div>
+      <label for="hsys">宮位制
+        <select id="hsys">
+          <option value="P">普拉西度（Placidus）</option>
+          <option value="W">整宮制（Whole Sign）</option>
+          <option value="E">等宮制（Equal）</option>
+        </select>
+      </label>
+      <button type="submit">計算星盤</button>
+      <p class="hint">選擇城市時會自動套用當地歷史時區與夏令時間（例如台灣 1945–1979 年間的日光節約時間）。南緯填負數、西經填負數。</p>
+    </form>
+
+    <div class="chartbox">
+      <div id="msg"></div>
+      <svg id="wheel" viewBox="0 0 600 600" role="img" aria-label="星盤圖"></svg>
+      <div class="big3" id="big3"></div>
+      <div class="meta" id="meta"></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>行星位置</h2>
+      <div class="tbl"><table id="ptbl"></table></div>
+    </section>
+    <section>
+      <h2>宮頭</h2>
+      <div class="tbl"><table id="htbl"></table></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>主要相位</h2>
+      <div class="tbl"><table id="atbl"></table></div>
+    </section>
+    <section>
+      <h2>元素與模式</h2>
+      <div class="bars" id="bars"></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>解讀</h2>
+    <div class="reading" id="reading"></div>
+  </section>
+
+  <footer>北交點為平均交點。極圈內（緯度超過 66°）普拉西度宮位無法定義，會自動改用等宮制。占星解讀僅供參考與娛樂。</footer>
+</div>
+
+<script>
+const SIGNS=[
+ {n:'牡羊座',g:'♈',el:'火',m:'開創',kw:'衝勁十足、直接、勇於開創'},
+ {n:'金牛座',g:'♉',el:'土',m:'固定',kw:'穩定務實、重視感官享受與安全感'},
+ {n:'雙子座',g:'♊',el:'風',m:'變動',kw:'好奇靈活、反應快、善於溝通'},
+ {n:'巨蟹座',g:'♋',el:'水',m:'開創',kw:'敏感顧家、重視情感連結與歸屬'},
+ {n:'獅子座',g:'♌',el:'火',m:'固定',kw:'自信熱情、慷慨、渴望被看見'},
+ {n:'處女座',g:'♍',el:'土',m:'變動',kw:'細心分析、講求實用、追求改進'},
+ {n:'天秤座',g:'♎',el:'風',m:'開創',kw:'重視和諧與公平、有審美眼光'},
+ {n:'天蠍座',g:'♏',el:'水',m:'固定',kw:'深刻專注、情感強烈、洞察力強'},
+ {n:'射手座',g:'♐',el:'火',m:'變動',kw:'樂觀自由、追求意義與遠方'},
+ {n:'摩羯座',g:'♑',el:'土',m:'開創',kw:'自律負責、目標導向、耐得住長期'},
+ {n:'水瓶座',g:'♒',el:'風',m:'固定',kw:'獨立創新、重視理念與群體'},
+ {n:'雙魚座',g:'♓',el:'水',m:'變動',kw:'包容柔軟、想像力豐富、富同理心'}];
+const PLANETS=[
+ {k:'Sun',n:'太陽',g:'☉',mean:'核心自我與人生方向'},
+ {k:'Moon',n:'月亮',g:'☽',mean:'情緒需求與安全感來源'},
+ {k:'Mercury',n:'水星',g:'☿',mean:'思考與溝通方式'},
+ {k:'Venus',n:'金星',g:'♀',mean:'愛情、審美與價值觀'},
+ {k:'Mars',n:'火星',g:'♂',mean:'行動力、慾望與競爭方式'},
+ {k:'Jupiter',n:'木星',g:'♃',mean:'成長、機會與好運所在'},
+ {k:'Saturn',n:'土星',g:'♄',mean:'責任、限制與需要磨練的課題'},
+ {k:'Uranus',n:'天王星',g:'♅',mean:'突破、變革與不受拘束之處'},
+ {k:'Neptune',n:'海王星',g:'♆',mean:'夢想、靈感與容易理想化之處'},
+ {k:'Pluto',n:'冥王星',g:'♇',mean:'深層轉化與掌控欲'},
+ {k:'Node',n:'北交點',g:'☊',mean:'此生的成長方向'}];
+const HOUSES=['','自我形象與給人的第一印象','金錢、資源與自我價值','溝通、學習與兄弟姊妹','家庭、根源與內心基礎','創造、戀愛、娛樂與子女','日常工作、習慣與健康','伴侶與一對一合作關係','共享資源、親密與深層轉變','高等教育、旅行與信仰','事業、名聲與社會角色','朋友、團體與未來願景','潛意識、獨處與隱藏的事'];
+const ASPECTS=[
+ {n:'合相',g:'☌',a:0,orb:8,c:'conj'},{n:'六分相',g:'⚹',a:60,orb:5,c:'harm'},
+ {n:'四分相',g:'□',a:90,orb:7,c:'tense'},{n:'三分相',g:'△',a:120,orb:7,c:'harm'},
+ {n:'對分相',g:'☍',a:180,orb:8,c:'tense'}];
+const CITIES=[
+ ['台北',25.0330,121.5654,'Asia/Taipei'],['新北',25.0120,121.4650,'Asia/Taipei'],['基隆',25.1276,121.7392,'Asia/Taipei'],
+ ['桃園',24.9936,121.3010,'Asia/Taipei'],['新竹',24.8138,120.9675,'Asia/Taipei'],['苗栗',24.5602,120.8214,'Asia/Taipei'],
+ ['台中',24.1477,120.6736,'Asia/Taipei'],['彰化',24.0518,120.5161,'Asia/Taipei'],['南投',23.9157,120.6869,'Asia/Taipei'],
+ ['雲林',23.7092,120.5431,'Asia/Taipei'],['嘉義',23.4801,120.4491,'Asia/Taipei'],['台南',22.9999,120.2270,'Asia/Taipei'],
+ ['高雄',22.6273,120.3014,'Asia/Taipei'],['屏東',22.6762,120.4929,'Asia/Taipei'],['宜蘭',24.7570,121.7533,'Asia/Taipei'],
+ ['花蓮',23.9871,121.6015,'Asia/Taipei'],['台東',22.7583,121.1444,'Asia/Taipei'],['澎湖',23.5711,119.5793,'Asia/Taipei'],
+ ['金門',24.4493,118.3767,'Asia/Taipei'],['馬祖',26.1597,119.9497,'Asia/Taipei'],
+ ['香港',22.3193,114.1694,'Asia/Hong_Kong'],['澳門',22.1987,113.5439,'Asia/Macau'],['上海',31.2304,121.4737,'Asia/Shanghai'],
+ ['北京',39.9042,116.4074,'Asia/Shanghai'],['東京',35.6762,139.6503,'Asia/Tokyo'],['首爾',37.5665,126.9780,'Asia/Seoul'],
+ ['新加坡',1.3521,103.8198,'Asia/Singapore'],['吉隆坡',3.1390,101.6869,'Asia/Kuala_Lumpur'],['曼谷',13.7563,100.5018,'Asia/Bangkok'],
+ ['雪梨',-33.8688,151.2093,'Australia/Sydney'],['倫敦',51.5074,-0.1278,'Europe/London'],['巴黎',48.8566,2.3522,'Europe/Paris'],
+ ['紐約',40.7128,-74.0060,'America/New_York'],['洛杉磯',34.0522,-118.2437,'America/Los_Angeles'],
+ ['溫哥華',49.2827,-123.1207,'America/Vancouver'],['多倫多',43.6532,-79.3832,'America/Toronto']];
+
+const D2R=Math.PI/180, R2D=180/Math.PI;
+const norm=a=>((a%360)+360)%360;
+const T=s=>s+'︎';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fmtDeg(lon){const s=Math.floor(lon/30);let d=lon-s*30;let deg=Math.floor(d);let min=Math.round((d-deg)*60);if(min===60){min=0;deg++;}return {s,txt:`${String(deg).padStart(2,' ')}°${String(min).padStart(2,'0')}′`};}
+
+/* ---- 時區 ---- */
+function tzOffsetMin(utcMs,tz){
+  const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(utcMs));
+  const g=t=>+p.find(x=>x.type===t).value;
+  let y=g('year');
+  const asUTC=Date.UTC(0,g('month')-1,g('day'),g('hour'),g('minute'),g('second'));
+  const d=new Date(asUTC);d.setUTCFullYear(y);
+  return Math.round((d.getTime()-Math.floor(utcMs/1000)*1000)/60000);
+}
+function wallMs(y,mo,d,h,mi){const t=new Date(Date.UTC(2000,mo-1,d,h,mi));t.setUTCFullYear(y);return t.getTime();}
+function localToUTC(y,mo,d,h,mi,tz,fixedOffsetH){
+  const w=wallMs(y,mo,d,h,mi);
+  if(tz==null) return {ms:w-fixedOffsetH*3600000,off:fixedOffsetH*60};
+  let off=tzOffsetMin(w,tz);
+  off=tzOffsetMin(w-off*60000,tz);
+  return {ms:w-off*60000,off};
+}
+
+/* ---- 天文計算 ---- */
+function bodyLon(key,time){
+  if(key==='Moon') return Astronomy.EclipticGeoMoon(time).lon;
+  if(key==='Sun') return Astronomy.SunPosition(time).elon;
+  return Astronomy.Ecliptic(Astronomy.GeoVector(key,time,true)).elon;
+}
+function meanNode(time){const t=time.tt/36525;return norm(125.04452-1934.136261*t+0.0020708*t*t+t*t*t/450000);}
+function lonOf(key,time){return key==='Node'?meanNode(time):norm(bodyLon(key,time));}
+function obliquity(time){const t=time.tt/36525;return 23.439291111-(46.8150*t+0.00059*t*t-0.001813*t*t*t)/3600;}
+function raToLon(ra,eps){return norm(Math.atan2(Math.sin(ra*D2R),Math.cos(ra*D2R)*Math.cos(eps*D2R))*R2D);}
+function angles(ramc,eps,lat){
+  const r=ramc*D2R,e=eps*D2R,f=lat*D2R;
+  const mc=norm(Math.atan2(Math.sin(r),Math.cos(r)*Math.cos(e))*R2D);
+  const asc=norm(Math.atan2(Math.cos(r),-(Math.sin(r)*Math.cos(e)+Math.tan(f)*Math.sin(e)))*R2D);
+  return {mc,asc};
+}
+function placidus(ramc,eps,lat){
+  const tf=Math.tan(lat*D2R),se=Math.sin(eps*D2R);
+  const solve=fn=>{let ra=ramc+fn(90,90);
+    for(let i=0;i<50;i++){const l=raToLon(ra,eps);const dec=Math.asin(se*Math.sin(l*D2R));const x=tf*Math.tan(dec);
+      if(Math.abs(x)>=1) return null;const ad=Math.asin(x)*R2D;const nra=ramc+fn(90+ad,90-ad);
+      if(Math.abs(nra-ra)<1e-7){ra=nra;break;}ra=nra;}
+    return raToLon(ra,eps);};
+  const c11=solve((d)=>d/3),c12=solve((d)=>2*d/3),c2=solve((d,n)=>d+n/3),c3=solve((d,n)=>d+2*n/3);
+  if([c11,c12,c2,c3].some(v=>v==null)) return null;
+  return {c11,c12,c2,c3};
+}
+function computeChart(o){
+  const time=Astronomy.MakeTime(new Date(o.utcMs));
+  const planets=PLANETS.map(p=>{
+    const lon=lonOf(p.k,time);
+    const a=lonOf(p.k,time.AddDays(-0.5)),b=lonOf(p.k,time.AddDays(0.5));
+    let sp=b-a;if(sp>180)sp-=360;if(sp<-180)sp+=360;
+    return {...p,lon,speed:sp,retro:p.k!=='Node'&&sp<0};
+  });
+  const res={planets,time};
+  if(o.timeKnown){
+    const eps=obliquity(time);
+    const gast=Astronomy.SiderealTime(time);
+    const ramc=norm(gast*15+o.lon);
+    const {mc,asc}=angles(ramc,eps,o.lat);
+    let sys=o.hsys,cusps,note='';
+    if(sys==='P'){
+      const p=Math.abs(o.lat)<66?placidus(ramc,eps,o.lat):null;
+      if(p){cusps=[asc,p.c2,p.c3,norm(mc+180),norm(p.c11+180),norm(p.c12+180),norm(asc+180),norm(p.c2+180),norm(p.c3+180),mc,p.c11,p.c12];}
+      else{sys='E';note='此緯度無法使用普拉西度宮位，已改用等宮制。';}
+    }
+    if(sys==='W'){const b=Math.floor(asc/30)*30;cusps=[...Array(12)].map((_,i)=>norm(b+30*i));}
+    if(sys==='E'){cusps=[...Array(12)].map((_,i)=>norm(asc+30*i));}
+    const houseOf=l=>{for(let i=0;i<12;i++){const a=cusps[i],b=cusps[(i+1)%12];const span=norm(b-a),d=norm(l-a);if(d<span)return i+1;}return 1;};
+    planets.forEach(p=>p.house=houseOf(p.lon));
+    Object.assign(res,{asc,mc,cusps,sys,note,ramc,eps,houseOf});
+  }
+  const asp=[];
+  const main=planets.filter(p=>p.k!=='Node');
+  for(let i=0;i<main.length;i++)for(let j=i+1;j<main.length;j++){
+    let d=Math.abs(main[i].lon-main[j].lon);if(d>180)d=360-d;
+    for(const A of ASPECTS){const lum=(main[i].k==='Sun'||main[i].k==='Moon'||main[j].k==='Sun'||main[j].k==='Moon')?2:0;
+      const orb=Math.abs(d-A.a);if(orb<=A.orb+lum){asp.push({p1:main[i],p2:main[j],A,orb});break;}}
+  }
+  asp.sort((x,y)=>x.orb-y.orb);
+  res.aspects=asp;
+  return res;
+}
+
+/* ---- 繪圖 ---- */
+const CX=300,CY=300;
+function render(chart,o){
+  const svg=document.getElementById('wheel');
+  const ref=chart.asc!=null?chart.asc:0;
+  const ang=l=>(180+(l-ref))*D2R;
+  const P=(l,r)=>[CX+r*Math.cos(ang(l)),CY-r*Math.sin(ang(l))];
+  const f=n=>n.toFixed(2);
+  const R0=292,R1=252,R2=232,R3=120;
+  let s='';
+  s+=`<circle class="band" cx="${CX}" cy="${CY}" r="${R0}"/>`;
+  s+=`<circle cx="${CX}" cy="${CY}" r="${R1}" style="fill:var(--surface)"/>`;
+  for(let i=0;i<12;i++){
+    const a=i*30;const [x1,y1]=P(a,R0),[x2,y2]=P(a,R1);
+    s+=`<line class="tick" x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" style="stroke-width:1"/>`;
+    const [gx,gy]=P(a+15,(R0+R1)/2);
+    s+=`<text class="z-${SIGNS[i].el}" x="${f(gx)}" y="${f(gy)}" text-anchor="middle" dominant-baseline="central" style="font-family:var(--f-glyph);font-size:22px">${T(SIGNS[i].g)}</text>`;
+  }
+  for(let d=0;d<360;d+=(1)){if(d%30===0)continue;const len=d%10===0?9:d%5===0?6:3;const [x1,y1]=P(d,R1),[x2,y2]=P(d,R1+len);
+    s+=`<line class="tick" x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}"/>`;}
+  s+=`<circle class="ringstrong" cx="${CX}" cy="${CY}" r="${R0}"/><circle class="ringstrong" cx="${CX}" cy="${CY}" r="${R1}"/>`;
+  s+=`<circle class="ring" cx="${CX}" cy="${CY}" r="${R3}"/>`;
+  if(chart.cusps){
+    chart.cusps.forEach((c,i)=>{
+      const axis=i%3===0;const [x1,y1]=P(c,R3),[x2,y2]=P(c,axis?R0+6:R1);
+      s+=`<line class="${axis?'axis':'cusp'}" x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}"/>`;
+      const nx=chart.cusps[(i+1)%12];const mid=norm(c+norm(nx-c)/2);const [hx,hy]=P(mid,R3+12);
+      s+=`<text class="hnum" x="${f(hx)}" y="${f(hy)}" text-anchor="middle" dominant-baseline="central">${i+1}</text>`;
+    });
+    [['ASC',chart.asc],['MC',chart.mc],['DSC',norm(chart.asc+180)],['IC',norm(chart.mc+180)]].forEach(([t,l])=>{
+      const [x,y]=P(l,R3-14);s+=`<text class="axlbl" x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="central">${t}</text>`;});
+  }
+  // 相位線
+  chart.aspects.forEach(a=>{if(a.A.a===0)return;const [x1,y1]=P(a.p1.lon,R3),[x2,y2]=P(a.p2.lon,R3);
+    s+=`<line class="al-${a.A.c}" x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke-width="${a.orb<2?1.6:1}" opacity="${a.orb<2?0.95:0.6}"/>`;});
+  // 行星（避開重疊）
+  const ps=chart.planets.map(p=>({p,d:p.lon})).sort((a,b)=>a.d-b.d);
+  const gap=8.5;
+  for(let it=0;it<60;it++){let moved=false;for(let i=0;i<ps.length;i++){const a=ps[i],b=ps[(i+1)%ps.length];let diff=norm(b.d-a.d);if(ps.length>1&&diff<gap){const push=(gap-diff)/2;a.d=norm(a.d-push);b.d=norm(b.d+push);moved=true;}}if(!moved)break;}
+  ps.forEach(({p,d})=>{
+    const [tx,ty]=P(p.lon,R1),[tx2,ty2]=P(p.lon,R1-6);
+    s+=`<line class="tick" x1="${f(tx)}" y1="${f(ty)}" x2="${f(tx2)}" y2="${f(ty2)}" style="stroke:var(--ink);stroke-width:1.4"/>`;
+    const [lx,ly]=P(d,R2-14),[dx,dy]=P(p.lon,R1-6);
+    s+=`<line class="lead" x1="${f(dx)}" y1="${f(dy)}" x2="${f(lx)}" y2="${f(ly)}"/>`;
+    const [gx,gy]=P(d,R2-30);
+    s+=`<text class="pg" x="${f(gx)}" y="${f(gy)}" text-anchor="middle" dominant-baseline="central">${T(p.g)}</text>`;
+    const fd=fmtDeg(p.lon);const [qx,qy]=P(d,R2-52);
+    s+=`<text class="pd" x="${f(qx)}" y="${f(qy)}" text-anchor="middle" dominant-baseline="central">${fd.txt.trim().replace('′','')}${p.retro?'R':''}</text>`;
+    const [ax,ay]=P(p.lon,R3);s+=`<circle class="dot" cx="${f(ax)}" cy="${f(ay)}" r="2"/>`;
+  });
+  svg.innerHTML=s;
+
+  // 三大要素
+  const sun=chart.planets[0],moon=chart.planets[1];
+  const sg=l=>SIGNS[Math.floor(l/30)];
+  document.getElementById('big3').innerHTML=
+    `<div><small>太陽</small><strong><span class="glyph el-${sg(sun.lon).el}">${T(sg(sun.lon).g)}</span> ${sg(sun.lon).n}</strong></div>`+
+    `<div><small>月亮</small><strong><span class="glyph el-${sg(moon.lon).el}">${T(sg(moon.lon).g)}</span> ${sg(moon.lon).n}</strong></div>`+
+    (chart.asc!=null?`<div><small>上升</small><strong><span class="glyph el-${sg(chart.asc).el}">${T(sg(chart.asc).g)}</span> ${sg(chart.asc).n}</strong></div>`:`<div><small>上升</small><strong>需要出生時間</strong></div>`);
+  const offH=o.off/60;const offTxt=(offH>=0?'+':'')+(Number.isInteger(offH)?offH:offH.toFixed(2));
+  const u=new Date(o.utcMs);
+  document.getElementById('meta').innerHTML=
+    `${o.name?`<span><b>${esc(o.name)}</b></span>`:''}<span>${o.date} ${o.timeKnown?o.time:'（時間未知）'}　UTC${offTxt}</span>`+
+    `<span>${esc(o.place)}　<span class="num">${Math.abs(o.lat).toFixed(2)}°${o.lat>=0?'N':'S'} ${Math.abs(o.lon).toFixed(2)}°${o.lon>=0?'E':'W'}</span></span>`+
+    `<span>世界時 <span class="num">${u.toISOString().slice(0,16).replace('T',' ')}</span></span>`+
+    (chart.sys?`<span>宮位：${{P:'普拉西度',W:'整宮制',E:'等宮制'}[chart.sys]}</span>`:'');
+  let msg='';
+  if(o.example) msg+=`<div class="notice">這是範例星盤（2000 年 1 月 1 日中午，台北）。輸入你的出生資料後按「計算星盤」。</div>`;
+  if(chart.note) msg+=`<div class="notice">${chart.note}</div>`;
+  if(!o.timeKnown) msg+=`<div class="notice">未提供出生時間：月亮一天約移動 13°，若當天換星座，月亮星座可能不準。</div>`;
+  if(o.dstNote) msg+=`<div class="notice">${o.dstNote}</div>`;
+  document.getElementById('msg').innerHTML=msg;
+
+  // 行星表
+  let pt='<tr><th>行星</th><th>星座</th><th>度數</th>'+(chart.cusps?'<th>宮位</th>':'')+'</tr>';
+  chart.planets.forEach(p=>{const fd=fmtDeg(p.lon);const S=SIGNS[fd.s];
+    pt+=`<tr><td><span class="glyph">${T(p.g)}</span> ${p.n}${p.retro?'<span class="rx">R 逆行</span>':''}</td><td class="el-${S.el}"><span class="glyph">${T(S.g)}</span> ${S.n}</td><td class="num">${fd.txt}</td>${chart.cusps?`<td class="num">${p.house}</td>`:''}</tr>`;});
+  if(chart.asc!=null){[['上升 ASC',chart.asc],['天頂 MC',chart.mc]].forEach(([n,l])=>{const fd=fmtDeg(l);const S=SIGNS[fd.s];
+    pt+=`<tr><td>${n}</td><td class="el-${S.el}"><span class="glyph">${T(S.g)}</span> ${S.n}</td><td class="num">${fd.txt}</td><td></td></tr>`;});}
+  document.getElementById('ptbl').innerHTML=pt;
+
+  // 宮頭
+  let ht='<tr><th>宮</th><th>星座</th><th>度數</th><th>主題</th></tr>';
+  if(chart.cusps){chart.cusps.forEach((c,i)=>{const fd=fmtDeg(c);const S=SIGNS[fd.s];
+    ht+=`<tr><td class="num">${i+1}</td><td class="el-${S.el}"><span class="glyph">${T(S.g)}</span> ${S.n}</td><td class="num">${fd.txt}</td><td style="white-space:normal;color:var(--muted)">${HOUSES[i+1]}</td></tr>`;});}
+  else ht+='<tr><td colspan="4">需要出生時間才能計算宮位。</td></tr>';
+  document.getElementById('htbl').innerHTML=ht;
+
+  // 相位表
+  let at='<tr><th>行星</th><th>相位</th><th>行星</th><th>容許度</th></tr>';
+  chart.aspects.forEach(a=>{at+=`<tr><td><span class="glyph">${T(a.p1.g)}</span> ${a.p1.n}</td><td class="asp-${a.A.c}"><span class="glyph">${T(a.A.g)}</span> ${a.A.n}</td><td><span class="glyph">${T(a.p2.g)}</span> ${a.p2.n}</td><td class="num">${a.orb.toFixed(1)}°</td></tr>`;});
+  if(!chart.aspects.length) at+='<tr><td colspan="4">沒有主要相位。</td></tr>';
+  document.getElementById('atbl').innerHTML=at;
+
+  // 元素與模式（十顆行星）
+  const cnt={火:0,土:0,風:0,水:0,開創:0,固定:0,變動:0};
+  chart.planets.filter(p=>p.k!=='Node').forEach(p=>{const S=SIGNS[Math.floor(p.lon/30)];cnt[S.el]++;cnt[S.m]++;});
+  const bar=(k,cls)=>`<div class="bar ${cls}"><span>${k}</span><span class="track"><i style="width:${cnt[k]*10}%"></i></span><span class="n">${cnt[k]}</span></div>`;
+  document.getElementById('bars').innerHTML=bar('火','el-火')+bar('土','el-土')+bar('風','el-風')+bar('水','el-水')+
+    '<div style="height:6px"></div>'+bar('開創','')+bar('固定','')+bar('變動','');
+
+  // 解讀
+  const elDesc={火:'熱情與行動',土:'務實與穩定',風:'思考與交流',水:'情感與直覺'};
+  const topEl=Object.entries({火:cnt.火,土:cnt.土,風:cnt.風,水:cnt.水}).sort((a,b)=>b[1]-a[1]);
+  let rd=`<article><h3>整體能量</h3><p>行星最多落在${topEl[0][0]}象星座（${topEl[0][1]} 顆），個性偏重${elDesc[topEl[0][0]]}；${topEl[3][0]}象最少（${topEl[3][1]} 顆），${elDesc[topEl[3][0]]}可能是需要刻意培養的部分。</p></article>`;
+  if(chart.asc!=null){const S=sg(chart.asc);rd+=`<article><h3><span class="glyph">${T(S.g)}</span> 上升${S.n}</h3><p>給人的第一印象與面對世界的方式：${S.kw}。</p></article>`;}
+  chart.planets.forEach(p=>{const S=sg(p.lon);
+    rd+=`<article><h3><span class="glyph">${T(p.g)}</span> ${p.n}在${S.n}${p.house?`・第 ${p.house} 宮`:''}</h3><p>${p.n}代表${p.mean}。落在${S.n}，表現為${S.kw}${p.house?`；在第 ${p.house} 宮，這股能量集中在${HOUSES[p.house]}`:''}。${p.retro?'逆行時這股能量較內斂，常需要時間反思後才展現。':''}</p></article>`;});
+  document.getElementById('reading').innerHTML=rd;
+}
+
+/* ---- 表單 ---- */
+const $=id=>document.getElementById(id);
+const citySel=$('city');
+citySel.innerHTML=CITIES.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('')+'<option value="custom">自訂經緯度…</option>';
+citySel.addEventListener('change',()=>{$('custom').hidden=citySel.value!=='custom';});
+$('notime').addEventListener('change',()=>{$('time').disabled=$('notime').checked;});
+
+function run(example){
+  const date=$('date').value;if(!date){return;}
+  const timeKnown=!$('notime').checked;
+  const time=timeKnown?($('time').value||'12:00'):'12:00';
+  const [y,mo,d]=date.split('-').map(Number);const [h,mi]=time.split(':').map(Number);
+  let lat,lon,tz=null,off=null,place;
+  if(citySel.value==='custom'){
+    lat=parseFloat($('lat').value);lon=parseFloat($('lon').value);off=parseFloat($('utc').value);
+    if([lat,lon,off].some(isNaN)){$('msg').innerHTML='<div class="notice err">請填寫緯度、經度與 UTC 時差。</div>';return;}
+    place='自訂地點';
+  }else{const c=CITIES[+citySel.value];[place,lat,lon,tz]=c;}
+  const u=localToUTC(y,mo,d,h,mi,tz,off);
+  let dstNote='';
+  if(tz){const std=tzOffsetMin(Date.UTC(y,0,15),tz),std2=tzOffsetMin(Date.UTC(y,6,15),tz);const base=Math.min(std,std2);
+    if(u.off>base) dstNote=`當時${place}實施夏令時間（UTC${u.off/60>=0?'+':''}${u.off/60}），已自動換算。若出生證明上的時間已是標準時間，請改用「自訂經緯度」並填入標準時差。`;}
+  const o={name:$('name').value.trim(),date,time,timeKnown,lat,lon,place,utcMs:u.ms,off:u.off,hsys:$('hsys').value,example,dstNote};
+  try{render(computeChart(o),o);}catch(e){$('msg').innerHTML=`<div class="notice err">計算失敗：${esc(e.message)}</div>`;console.error(e);}
+  if(!example){try{localStorage.setItem('natal-input',JSON.stringify({name:o.name,date,time:$('time').value,notime:!timeKnown,city:citySel.value,lat:$('lat').value,lon:$('lon').value,utc:$('utc').value,hsys:o.hsys}));}catch(e){}}
+}
+$('f').addEventListener('submit',e=>{e.preventDefault();run(false);});
+
+function boot(){
+  if(typeof Astronomy==='undefined'){$('msg').innerHTML='<div class="notice err">天文計算程式庫載入失敗，請檢查網路後重新整理。</div>';return;}
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('natal-input')||'null');}catch(e){}
+  if(saved){$('name').value=saved.name||'';$('date').value=saved.date;$('time').value=saved.time||'';$('notime').checked=!!saved.notime;$('time').disabled=!!saved.notime;
+    citySel.value=saved.city;$('custom').hidden=saved.city!=='custom';$('lat').value=saved.lat||'';$('lon').value=saved.lon||'';$('utc').value=saved.utc||'';$('hsys').value=saved.hsys||'P';run(false);}
+  else{$('date').value='2000-01-01';$('time').value='12:00';citySel.value='0';run(true);}
+}
+boot();
+</script>
+
+</body></html>
