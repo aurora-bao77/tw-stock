@@ -1,0 +1,317 @@
+<title>人類圖排盤</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: input bar on top, then three columns — Design (red) | Bodygraph | Personality (ink) — stacking on phones, analysis below. */
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --fg:#1b1d24; --muted:#5d6273; --line:#dde0e7;
+  --ink:#1b1d24;          /* personality / conscious */
+  --red:#c2313b;          /* design / unconscious */
+  --accent:#3b4fa0;
+  --off:#d9dce3;          /* inactive channel */
+  --center-off:#ffffff;
+  --c-yellow:#e9c64b; --c-green:#6aa96a; --c-brown:#b78a5f; --c-red:#d8584f;
+  --f-display:"Noto Serif TC","Songti TC",serif;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12141a; --card:#1b1e26; --fg:#e8e9ee; --muted:#9ba0b0; --line:#2c303b;
+  --ink:#e8e9ee; --red:#ff6b72; --accent:#8fa0ff; --off:#343946; --center-off:#232731;
+  --c-yellow:#d7b23a; --c-green:#57955a; --c-brown:#9c7550; --c-red:#c4483f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12141a; --card:#1b1e26; --fg:#e8e9ee; --muted:#9ba0b0; --line:#2c303b;
+  --ink:#e8e9ee; --red:#ff6b72; --accent:#8fa0ff; --off:#343946; --center-off:#232731;
+  --c-yellow:#d7b23a; --c-green:#57955a; --c-brown:#9c7550; --c-red:#c4483f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6}
+.wrap{max-width:1120px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+h1{font-family:var(--f-display);font-size:1.9rem;margin:0;letter-spacing:.04em;text-wrap:balance}
+h2{font-family:var(--f-display);font-size:1.15rem;margin:0 0 10px;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:.8rem;color:var(--muted);letter-spacing:.04em}
+input,select,button{font:inherit;font-size:.95rem;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0;width:100%}
+button{background:var(--accent);color:#fff;border:none;font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.badge{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-left:8px;vertical-align:middle}
+.chart{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px) minmax(0,1fr);gap:16px;align-items:start}
+.col{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.col h2{font-size:1rem;display:flex;justify-content:space-between;align-items:baseline}
+.col h2 small{font-family:var(--f-body);font-weight:400;font-size:.75rem;color:var(--muted)}
+.design h2{color:var(--red)} .pers h2{color:var(--ink)}
+table.pl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.pl td{padding:5px 2px;border-bottom:1px solid var(--line);font-size:.88rem}
+table.pl td.g{font-family:var(--f-mono);font-weight:600;text-align:right;white-space:nowrap}
+table.pl td.h{color:var(--muted);font-size:.78rem;text-align:right;white-space:nowrap}
+.design td.g{color:var(--red)} .pers td.g{color:var(--ink)}
+.sym{display:inline-block;width:1.4em;text-align:center;color:var(--muted)}
+.when{font-size:.75rem;color:var(--muted);margin-top:8px;font-family:var(--f-mono)}
+.graph{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}
+.graph svg{width:100%;height:auto;display:block}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kv{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.kv .k{font-size:.75rem;color:var(--muted);letter-spacing:.08em}
+.kv .v{font-family:var(--f-display);font-size:1.2rem;font-weight:700;margin-top:2px}
+.kv .n{font-size:.82rem;color:var(--muted);margin-top:2px}
+.detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.box p{margin:.3em 0;max-width:65ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--f-mono);font-size:.8rem;border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);justify-content:center;padding:4px 0 2px}
+.legend i{display:inline-block;width:18px;height:5px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.err{color:var(--red);font-size:.9rem}
+.foot{color:var(--muted);font-size:.78rem;max-width:80ch}
+@media (max-width:860px){.chart{grid-template-columns:1fr 1fr}.graph{grid-column:1/-1;order:-1}}
+@media (max-width:520px){.chart{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>人類圖排盤</h1>
+    <p class="sub">輸入出生日期、時間與時區，計算個性（意識）與設計（潛意識）的閘門、通道、類型、權威與人生角色。</p>
+  </header>
+
+  <form id="f">
+    <label for="name">姓名（選填）<input id="name" type="text" placeholder="例：小明"></label>
+    <label for="date">出生日期<input id="date" type="date" required></label>
+    <label for="time">出生時間<input id="time" type="time" required></label>
+    <label for="tz">出生地時區<select id="tz"></select></label>
+    <button type="submit" id="go">排盤</button>
+  </form>
+  <div id="msg" class="err" hidden></div>
+
+  <div class="summary" id="summary"></div>
+
+  <section class="chart">
+    <div class="col design"><h2>設計 <small>潛意識・紅</small></h2><table class="pl" id="tDes"></table><div class="when" id="wDes"></div></div>
+    <div class="graph">
+      <svg id="bg" viewBox="20 10 360 635" role="img" aria-label="人類圖身體圖"></svg>
+      <div class="legend"><span><i style="background:var(--ink)"></i>個性</span><span><i style="background:var(--red)"></i>設計</span><span><i style="background:repeating-linear-gradient(90deg,var(--red) 0 4px,var(--ink) 4px 8px)"></i>兩者皆有</span></div>
+    </div>
+    <div class="col pers"><h2>個性 <small>意識・黑</small></h2><table class="pl" id="tPer"></table><div class="when" id="wPer"></div></div>
+  </section>
+
+  <section class="detail" id="detail"></section>
+
+  <p class="foot">行星位置以 Astronomy Engine 計算（地心、回歸黃道、視位置）；北交點使用真交點近似公式。設計時間為出生前太陽黃經回推 88° 的時刻。結果僅供自我探索參考。</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<script id="core">
+// ---------- Human Design core ----------
+const GATE_ORDER=[41,19,13,49,30,55,37,63,22,36,25,17,21,51,42,3,27,24,2,23,8,20,16,35,45,12,15,52,39,53,62,56,31,33,7,4,29,59,40,64,47,6,46,18,48,57,32,50,28,44,1,43,14,34,9,5,26,11,10,58,38,54,61,60];
+const HEX="乾坤屯蒙需訟師比小畜履泰否同人大有謙豫隨蠱臨觀噬嗑賁剝復無妄大畜頤大過坎離咸恆遯大壯晉明夷家人睽蹇解損益夬姤萃升困井革鼎震艮漸歸妹豐旅巽兌渙節中孚小過既濟未濟";
+const HEX_NAMES=(()=>{const two=new Set([9,13,14,21,25,26,28,34,36,37,54,61,62,63,64]);const out=[null];let i=0;for(let g=1;g<=64;g++){const n=two.has(g)?2:1;out.push(HEX.slice(i,i+n));i+=n;}return out;})();
+const CHANNELS=[[1,8],[2,14],[3,60],[4,63],[5,15],[6,59],[7,31],[9,52],[10,20],[10,34],[10,57],[11,56],[12,22],[13,33],[16,48],[17,62],[18,58],[19,49],[20,34],[20,57],[21,45],[23,43],[24,61],[25,51],[26,44],[27,50],[28,38],[29,46],[30,41],[32,54],[34,57],[35,36],[37,40],[39,55],[42,53],[47,64]];
+const CENTERS={
+  head:{name:"頭頂",gates:[64,61,63]},
+  ajna:{name:"邏輯",gates:[47,24,4,17,43,11]},
+  throat:{name:"喉嚨",gates:[62,23,56,35,12,45,33,8,31,20,16]},
+  g:{name:"G 中心",gates:[7,1,13,25,46,2,15,10]},
+  heart:{name:"意志力",gates:[21,40,26,51]},
+  sacral:{name:"薦骨",gates:[5,14,29,59,9,3,42,27,34]},
+  sp:{name:"情緒",gates:[6,37,22,36,49,55,30]},
+  spleen:{name:"直覺",gates:[48,57,44,50,32,28,18]},
+  root:{name:"根部",gates:[53,60,52,19,39,41,58,38,54]}
+};
+const GATE_CENTER={};for(const [k,c] of Object.entries(CENTERS))for(const g of c.gates)GATE_CENTER[g]=k;
+const PLANETS=[["sun","太陽","☉"],["earth","地球","⊕"],["nnode","北交點","☊"],["snode","南交點","☋"],["moon","月亮","☽"],["mercury","水星","☿"],["venus","金星","♀"],["mars","火星","♂"],["jupiter","木星","♃"],["saturn","土星","♄"],["uranus","天王星","♅"],["neptune","海王星","♆"],["pluto","冥王星","♇"]];
+
+const norm=x=>((x%360)+360)%360;
+function lonToGate(lon){
+  const d=norm(lon-302);
+  const idx=Math.floor(d/5.625);
+  const line=Math.min(6,Math.floor((d-idx*5.625)/0.9375)+1);
+  return {gate:GATE_ORDER[idx],line,lon:norm(lon)};
+}
+function trueNode(t){
+  const T=t.tt/36525, r=Math.PI/180;
+  const D=297.8501921+445267.1114034*T-0.0018819*T*T+T**3/545868-T**4/113065000;
+  const M=357.5291092+35999.0502909*T-0.0001536*T*T+T**3/24490000;
+  const Mp=134.9633964+477198.8675055*T+0.0087414*T*T+T**3/69699-T**4/14712000;
+  const F=93.2720950+483202.0175233*T-0.0036539*T*T-T**3/3526000+T**4/863310000;
+  const Om=125.0445479-1934.1362891*T+0.0020754*T*T+T**3/467441-T**4/60616000;
+  return norm(Om-1.4979*Math.sin(2*(D-F)*r)-0.1500*Math.sin(M*r)-0.1226*Math.sin(2*D*r)+0.1176*Math.sin(2*F*r)-0.0801*Math.sin(2*(F-Mp)*r));
+}
+function positions(date){
+  const A=Astronomy, t=A.MakeTime(date);
+  const sun=A.SunPosition(t).elon, node=trueNode(t);
+  const lon={sun,earth:sun+180,nnode:node,snode:node+180,moon:A.EclipticGeoMoon(t).lon};
+  for(const [k,b] of [["mercury","Mercury"],["venus","Venus"],["mars","Mars"],["jupiter","Jupiter"],["saturn","Saturn"],["uranus","Uranus"],["neptune","Neptune"],["pluto","Pluto"]])
+    lon[k]=A.Ecliptic(A.GeoVector(A.Body[b],t,true)).elon;
+  const out={};for(const k in lon)out[k]=lonToGate(lon[k]);return out;
+}
+function designDate(birth){
+  const A=Astronomy, target=norm(A.SunPosition(A.MakeTime(birth)).elon-88);
+  const start=A.MakeTime(new Date(birth.getTime()-96*864e5));
+  const r=A.SearchSunLongitude(target,start,12);
+  if(!r)throw new Error("無法計算設計時間");
+  return r.date;
+}
+function tzOffset(ms,tz){
+  const p=new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(ms));
+  const g=k=>+p.find(x=>x.type===k).value;
+  return Date.UTC(g("year"),g("month")-1,g("day"),g("hour")%24,g("minute"),g("second"))-ms;
+}
+function zonedToUtc(y,mo,d,h,mi,tz){
+  const wall=Date.UTC(y,mo-1,d,h,mi);let ms=wall;
+  for(let i=0;i<4;i++)ms=wall-tzOffset(ms,tz);
+  return new Date(ms);
+}
+function analyze(pers,des){
+  const act={};
+  const mark=(set,key)=>{for(const k in set){const g=set[k].gate;(act[g]??={p:false,d:false})[key]=true;}};
+  mark(pers,"p");mark(des,"d");
+  const channels=CHANNELS.filter(([a,b])=>act[a]&&act[b]);
+  const defined=new Set();const adj={};for(const k in CENTERS)adj[k]=new Set();
+  for(const [a,b] of channels){const ca=GATE_CENTER[a],cb=GATE_CENTER[b];defined.add(ca);defined.add(cb);adj[ca].add(cb);adj[cb].add(ca);}
+  const reach=from=>{const seen=new Set([from]),q=[from];while(q.length){const c=q.shift();for(const n of adj[c])if(!seen.has(n)){seen.add(n);q.push(n);}}return seen;};
+  // components
+  const comps=[];const done=new Set();
+  for(const c of defined)if(!done.has(c)){const s=reach(c);s.forEach(x=>done.add(x));comps.push([...s]);}
+  const throatReach=defined.has("throat")?reach("throat"):new Set();
+  const motorToThroat=["sacral","sp","heart","root"].some(m=>throatReach.has(m));
+  let type;
+  if(defined.size===0)type="reflector";
+  else if(defined.has("sacral"))type=motorToThroat?"mg":"generator";
+  else type=motorToThroat?"manifestor":"projector";
+  let auth;
+  if(type==="reflector")auth="lunar";
+  else if(defined.has("sp"))auth="emotional";
+  else if(defined.has("sacral"))auth="sacral";
+  else if(defined.has("spleen"))auth="splenic";
+  else if(defined.has("heart"))auth=throatReach.has("heart")?"ego-m":"ego-p";
+  else if(defined.has("g"))auth="self";
+  else auth="mental";
+  const pl=pers.sun.line,dl=des.sun.line;
+  const profile=`${pl}/${dl}`;
+  const angle=profile==="4/1"?"juxta":(pl>=5?"left":"right");
+  return {act,channels,defined,comps,type,auth,profile,angle,
+    cross:{ps:pers.sun.gate,pe:pers.earth.gate,ds:des.sun.gate,de:des.earth.gate}};
+}
+</script>
+<script>
+// ---------- UI text ----------
+const TYPES={
+  generator:{n:"生產者",strategy:"等待回應",notself:"挫敗感",sig:"滿足",d:"擁有穩定持續的薦骨能量。等待生活中的人事物出現，再用身體的「嗯哼／嗯嗯」回應，投入真正熱愛的事。"},
+  mg:{n:"顯示生產者",strategy:"等待回應，行動前告知",notself:"挫敗與憤怒",sig:"滿足與平靜",d:"薦骨能量連到喉嚨，速度快、能同時進行多件事。先回應，再告知會受影響的人，允許自己跳過不必要的步驟。"},
+  manifestor:{n:"顯示者",strategy:"行動前告知",notself:"憤怒",sig:"平靜",d:"能夠發起、開創。行動前先告知身邊的人，可以減少阻力，讓衝擊變成支持。"},
+  projector:{n:"投射者",strategy:"等待被認可與邀請",notself:"苦澀",sig:"成功",d:"擅長看見他人與系統，引導與管理。等待被認可與邀請，再分享洞見；注意休息，不必與生產者比拚體力。"},
+  reflector:{n:"反映者",strategy:"等待一個月亮週期（約 28 天）",notself:"失望",sig:"驚喜",d:"九大中心全部開放，像一面鏡子反映環境。重大決定給自己一個完整的月亮週期，選對環境最重要。"}
+};
+const AUTH={
+  emotional:{n:"情緒型權威",d:"不要在情緒高點或低點時做決定，等待情緒波浪走過，清明感出現後再決定。"},
+  sacral:{n:"薦骨型權威",d:"相信身體當下的回應聲音（嗯哼＝要，嗯嗯＝不要），用是非題問自己。"},
+  splenic:{n:"直覺型權威（脾）",d:"相信當下第一個、很輕的直覺訊號，它只說一次，不會重複。"},
+  "ego-m":{n:"意志力型權威（顯示）",d:"聽自己說出口的話：「我想要……」，承諾必須是你真心願意兌現的。"},
+  "ego-p":{n:"意志力型權威（投射）",d:"在被邀請後，問自己「我真的想要嗎？對我有什麼好處？」"},
+  self:{n:"自我投射型權威",d:"把想法說給信任的人聽，從自己說出的話裡聽見方向與身分認同。"},
+  mental:{n:"環境型權威（心智投射）",d:"在對的環境裡和可信任的人討論，聆聽自己的聲音，而不是讓頭腦決定。"},
+  lunar:{n:"月循環權威",d:"觀察月亮走完 64 個閘門的週期，與不同的人討論，時間會讓答案浮現。"}
+};
+const PROFILE_NAMES={1:"研究者",2:"隱士",3:"烈士",4:"機會主義者",5:"異端者",6:"人生典範"};
+const DEF_NAMES=["無定義","一分人","二分人","三分人","四分人"];
+const ANGLE={right:"右角度交叉（個人命運）",left:"左角度交叉（業力／人際）",juxta:"並列交叉（固定命運）"};
+
+// ---------- bodygraph geometry ----------
+const GP={64:[175,88],61:[200,88],63:[225,88],47:[175,113],24:[200,113],4:[225,113],17:[175,135],43:[200,175],11:[225,135],
+62:[175,203],23:[200,203],56:[225,203],16:[163,220],20:[163,245],35:[237,215],12:[237,235],45:[237,258],31:[180,277],8:[200,277],33:[220,277],
+1:[200,304],7:[182,319],13:[218,319],10:[154,350],25:[246,350],15:[182,381],46:[218,381],2:[200,396],
+21:[296,366],51:[263,378],26:[279,390],40:[306,398],
+5:[175,453],14:[200,453],29:[225,453],34:[163,470],27:[163,505],59:[237,505],42:[180,527],3:[200,527],9:[220,527],
+48:[54,419],57:[78,434],44:[102,449],50:[130,467],32:[106,488],28:[78,506],18:[54,521],
+36:[346,419],22:[322,434],37:[298,449],6:[270,467],49:[293,488],55:[322,506],30:[346,521],
+53:[180,573],60:[200,573],52:[220,573],54:[163,588],38:[163,605],58:[163,622],19:[237,588],39:[237,605],41:[237,622]};
+const SHAPES={
+  head:{pts:"200,22 160,90 240,90",col:"--c-yellow"},
+  ajna:{pts:"160,110 240,110 200,180",col:"--c-green"},
+  throat:{pts:"160,200 240,200 240,280 160,280",col:"--c-brown"},
+  g:{pts:"200,300 250,350 200,400 150,350",col:"--c-yellow"},
+  heart:{pts:"258,378 318,358 307,405",col:"--c-red"},
+  sacral:{pts:"160,450 240,450 240,530 160,530",col:"--c-red"},
+  sp:{pts:"360,410 360,530 265,470",col:"--c-brown"},
+  spleen:{pts:"40,410 40,530 135,470",col:"--c-brown"},
+  root:{pts:"160,570 240,570 240,630 160,630",col:"--c-brown"}
+};
+const NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e;}
+function drawGraph(res){
+  const svg=document.getElementById("bg");svg.innerHTML="";
+  const gl=el("g",{},svg), gc=el("g",{},svg), gg=el("g",{},svg);
+  const half=(g,from,to)=>{
+    const a=res.act[g],base={x1:from[0],y1:from[1],x2:to[0],y2:to[1],"stroke-width":6,"stroke-linecap":"butt"};
+    el("line",{...base,stroke:"var(--off)"},gl);
+    if(!a)return;
+    if(a.d)el("line",{...base,stroke:"var(--red)"},gl);
+    if(a.p)el("line",{...base,stroke:"var(--ink)",...(a.d?{"stroke-dasharray":"4 4"}:{})},gl);
+  };
+  for(const [a,b] of CHANNELS){const A=GP[a],B=GP[b],m=[(A[0]+B[0])/2,(A[1]+B[1])/2];half(a,A,m);half(b,B,m);}
+  for(const [k,s] of Object.entries(SHAPES)){
+    const on=res.defined.has(k);
+    el("polygon",{points:s.pts,fill:on?`var(${s.col})`:"var(--center-off)",stroke:"var(--muted)","stroke-width":1.2,"stroke-linejoin":"round"},gc)
+      .appendChild(Object.assign(document.createElementNS(NS,"title"),{textContent:CENTERS[k].name+(on?"（有定義）":"（開放）")}));
+  }
+  for(const [g,[x,y]] of Object.entries(GP)){
+    const a=res.act[g];
+    el("circle",{cx:x,cy:y,r:7.2,fill:a?(a.p?"var(--ink)":"var(--red)"):"var(--card)",stroke:a&&a.p&&a.d?"var(--red)":"var(--muted)","stroke-width":a&&a.p&&a.d?2:.6},gg);
+    const t=el("text",{x,y:y+2.6,"text-anchor":"middle","font-size":7.2,"font-family":"IBM Plex Mono, monospace","font-weight":600,fill:a?"var(--card)":"var(--muted)"},gg);
+    t.textContent=g;
+  }
+}
+
+// ---------- render ----------
+const fmt=(d,tz)=>new Intl.DateTimeFormat("zh-TW",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d);
+function table(id,set){
+  document.getElementById(id).innerHTML=PLANETS.map(([k,n,s])=>{const p=set[k];return `<tr><td><span class="sym">${s}</span>${n}</td><td class="h">${HEX_NAMES[p.gate]}</td><td class="g">${p.gate}.${p.line}</td></tr>`;}).join("");
+}
+function render(input,sample){
+  const msg=document.getElementById("msg");msg.hidden=true;
+  try{
+    const [y,mo,d]=input.date.split("-").map(Number),[h,mi]=input.time.split(":").map(Number);
+    const birth=zonedToUtc(y,mo,d,h,mi,input.tz), des=designDate(birth);
+    const P=positions(birth),D=positions(des),R=analyze(P,D);
+    table("tPer",P);table("tDes",D);
+    document.getElementById("wPer").textContent="出生 "+fmt(birth,input.tz)+"（"+input.tz+"）";
+    document.getElementById("wDes").textContent="設計 "+fmt(des,"UTC")+" UTC";
+    drawGraph(R);
+    const T=TYPES[R.type],Au=AUTH[R.auth],[pl,dl]=R.profile.split("/");
+    const who=(input.name?input.name+"・":"")+(sample?"範例":"");
+    document.getElementById("summary").innerHTML=[
+      ["類型",T.n,"策略："+T.strategy],
+      ["內在權威",Au.n,""],
+      ["人生角色",R.profile,PROFILE_NAMES[pl]+"／"+PROFILE_NAMES[dl]],
+      ["定義",DEF_NAMES[R.comps.length]||R.comps.length+"分人",R.defined.size+" 個中心有定義"],
+      ["輪迴交叉",`${R.cross.ps}/${R.cross.pe} | ${R.cross.ds}/${R.cross.de}`,ANGLE[R.angle]]
+    ].map(([k,v,n],i)=>`<div class="kv"><div class="k">${k}${i===0&&who?`<span class="badge">${who}</span>`:""}</div><div class="v">${v}</div>${n?`<div class="n">${n}</div>`:""}</div>`).join("");
+    const chanList=R.channels.length?R.channels.map(([a,b])=>`<span class="chip">${a}-${b}</span>`).join(""):"<span class=\"n\">無</span>";
+    const defList=Object.keys(CENTERS).filter(k=>R.defined.has(k)).map(k=>CENTERS[k].name).join("、")||"無";
+    const openList=Object.keys(CENTERS).filter(k=>!R.defined.has(k)).map(k=>CENTERS[k].name).join("、")||"無";
+    const gates=Object.keys(R.act).map(Number).sort((a,b)=>a-b).map(g=>`<span class="chip" style="color:${R.act[g].p?(R.act[g].d?"var(--accent)":"var(--ink)"):"var(--red)"}">${g}</span>`).join("");
+    document.getElementById("detail").innerHTML=`
+      <div class="box"><h2>${T.n}</h2><p>${T.d}</p><p><b>策略</b>　${T.strategy}</p><p><b>非自己主題</b>　${T.notself}</p><p><b>標記</b>　${T.sig}</p></div>
+      <div class="box"><h2>${Au.n}</h2><p>${Au.d}</p><p><b>有定義中心</b>　${defList}</p><p><b>開放中心</b>　${openList}</p></div>
+      <div class="box"><h2>通道與閘門</h2><p><b>已定義通道（${R.channels.length}）</b></p><div class="chips">${chanList}</div><p style="margin-top:10px"><b>啟動閘門</b>　<span class="n" style="font-size:.78rem;color:var(--muted)">黑＝個性・紅＝設計・藍＝兩者</span></p><div class="chips">${gates}</div></div>`;
+  }catch(e){msg.textContent="計算失敗："+e.message;msg.hidden=false;console.error(e);}
+}
+
+// ---------- form ----------
+const ZONES=[["Asia/Taipei","台灣（台北）"],["Asia/Hong_Kong","香港"],["Asia/Macau","澳門"],["Asia/Shanghai","中國（北京時間）"],["Asia/Singapore","新加坡"],["Asia/Kuala_Lumpur","馬來西亞"],["Asia/Tokyo","日本"],["Asia/Seoul","韓國"],["Asia/Bangkok","泰國"],["Australia/Sydney","澳洲（雪梨）"],["Pacific/Auckland","紐西蘭"],["Europe/London","英國"],["Europe/Paris","法國／中歐"],["America/New_York","美東（紐約）"],["America/Chicago","美中（芝加哥）"],["America/Denver","美山（丹佛）"],["America/Los_Angeles","美西（洛杉磯）"],["America/Toronto","加拿大（多倫多）"],["America/Vancouver","加拿大（溫哥華）"],["UTC","UTC"]];
+const $=id=>document.getElementById(id);
+$("tz").innerHTML=ZONES.map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
+const SAMPLE={name:"",date:"1990-06-15",time:"08:30",tz:"Asia/Taipei"};
+let saved=null;try{saved=JSON.parse(localStorage.getItem("hd-input"));}catch(e){}
+const init=saved||SAMPLE;
+$("name").value=init.name||"";$("date").value=init.date;$("time").value=init.time;$("tz").value=init.tz;
+$("f").addEventListener("submit",e=>{
+  e.preventDefault();
+  const input={name:$("name").value.trim(),date:$("date").value,time:$("time").value,tz:$("tz").value};
+  if(!input.date||!input.time)return;
+  try{localStorage.setItem("hd-input",JSON.stringify(input));}catch(e){}
+  render(input,false);
+});
+if(window.Astronomy)render(init,!saved);
+else{$("msg").textContent="天文計算程式庫載入失敗，請檢查網路後重新整理。";$("msg").hidden=false;}
+</script>
