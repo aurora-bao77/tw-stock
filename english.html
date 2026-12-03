@@ -175,6 +175,10 @@ span.gchip{cursor:default;color:var(--ink)}
 .opt.hint{padding:10px 14px;min-height:0}
 .opt.hint .en{font-size:1rem}
 .sendbar{display:flex;gap:8px;align-items:flex-end}
+.micsmall{width:auto;min-height:48px;padding:10px 14px;flex:none}
+.keybox{display:flex;flex-direction:column;gap:8px}
+.keybox summary{cursor:pointer;color:var(--accent)}
+.keybox a{color:var(--accent)}
 .sendbar textarea{flex:1;min-width:0;font:inherit;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper);color:var(--ink);resize:vertical}
 .sendbar textarea:focus{outline:none;border-color:var(--accent)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -859,15 +863,35 @@ const TOPICS=[
 ];
 const dayTopic=()=>{const d=new Date();return TOPICS[(d.getFullYear()*372+d.getMonth()*31+d.getDate())%TOPICS.length]};
 const CHATL={id:'chat',en:'From Chat',zh:'聊天收藏',sc:'--st2'};
+// 沒有 AI 時的練習劇本：每個話題接著問的問題 [英文, 中文, 提示]
+const FOLLOW={
+ free:[["What did you do today?","今天你做了什麼？",[["I went to work.","我去上班。"],["I stayed at home.","我待在家。"],["I went shopping.","我去買東西。"]]],["What do you want to do tonight?","你今晚想做什麼？",[["I want to watch TV.","我想看電視。"],["I want to sleep early.","我想早點睡。"],["I want to cook dinner.","我想煮晚餐。"]]],["Do you like coffee or tea?","你喜歡咖啡還是茶？",[["I like coffee.","我喜歡咖啡。"],["I like tea.","我喜歡茶。"],["I like both.","兩個都喜歡。"]]]],
+ food:[["Was it good?","好吃嗎？",[["Yes, it was delicious.","很好吃。"],["It was OK.","還好。"],["It was a little salty.","有點鹹。"]]],["What is your favorite food?","你最喜歡什麼食物？",[["I love beef noodles.","我超愛牛肉麵。"],["I like sushi.","我喜歡壽司。"],["I like hot pot.","我喜歡火鍋。"]]],["Do you cook at home?","你在家煮飯嗎？",[["Yes, every day.","每天都煮。"],["Sometimes.","有時候。"],["No, I eat out.","不，我都外食。"]]]],
+ weekend:[["Sounds nice! Who will you go with?","聽起來不錯！你要跟誰去？",[["With my family.","跟家人。"],["With my friends.","跟朋友。"],["Just me.","我自己。"]]],["What do you usually do on Sunday?","你星期天通常做什麼？",[["I sleep late.","我睡到很晚。"],["I go to the park.","我去公園。"],["I clean my house.","我打掃家裡。"]]],["Do you like going out or staying home?","你喜歡出門還是待在家？",[["I like going out.","我喜歡出門。"],["I like staying home.","我喜歡待在家。"],["It depends.","看情況。"]]]],
+ work:[["Do you like your job?","你喜歡你的工作嗎？",[["Yes, I like it.","喜歡。"],["It's OK.","還可以。"],["It's very busy.","很忙。"]]],["How do you go to work?","你怎麼去上班？",[["By MRT.","搭捷運。"],["By scooter.","騎機車。"],["I drive.","我開車。"]]],["What time do you finish work?","你幾點下班？",[["At six.","六點。"],["Around seven.","七點左右。"],["It depends.","看情況。"]]]],
+ travel:[["Why do you want to go there?","你為什麼想去那裡？",[["The food is good.","東西好吃。"],["It's beautiful.","那裡很美。"],["My friend lives there.","我朋友住那裡。"]]],["Have you been there before?","你以前去過嗎？",[["Yes, once.","去過一次。"],["No, never.","從來沒有。"],["Many times.","去過很多次。"]]],["Do you like traveling alone?","你喜歡一個人旅行嗎？",[["Yes, I do.","喜歡。"],["No, I like groups.","不，我喜歡跟團。"],["I've never tried.","我沒試過。"]]]],
+ hobby:[["How often do you do that?","你多久做一次？",[["Every day.","每天。"],["On weekends.","週末的時候。"],["Once a week.","一週一次。"]]],["Who do you do it with?","你跟誰一起？",[["With my friends.","跟朋友。"],["Alone.","自己一個人。"],["With my kids.","跟我的小孩。"]]],["Do you want to try something new?","你想試試新的東西嗎？",[["Yes, maybe yoga.","想，也許瑜伽。"],["I want to learn English!","我想學英文！"],["Not now.","現在不想。"]]]],
+ cafe:[["Sure! Hot or iced?","好的！熱的還是冰的？",[["Iced, please.","冰的，謝謝。"],["Hot, please.","熱的，謝謝。"],["Less ice, please.","少冰，謝謝。"]]],["What size?","要什麼尺寸？",[["Medium, please.","中杯，謝謝。"],["Large, please.","大杯，謝謝。"],["Small, please.","小杯，謝謝。"]]],["For here or to go?","內用還是外帶？",[["To go, please.","外帶，謝謝。"],["For here.","內用。"],["To go. Thanks!","外帶，謝謝！"]]],["That's 150 dollars. Card or cash?","150 元。刷卡還是付現？",[["Card, please.","刷卡。"],["Cash.","付現。"],["Can I pay with my phone?","可以用手機付嗎？"]]]],
+ shop:[["Sure. What size do you need?","好的。你需要什麼尺寸？",[["Medium, please.","M 號，謝謝。"],["Do you have a small?","有 S 號嗎？"],["I'm not sure.","我不確定。"]]],["Would you like to try it on?","要試穿嗎？",[["Yes, please.","好，麻煩你。"],["Where is the fitting room?","試衣間在哪？"],["No, thanks.","不用，謝謝。"]]],["It's 900 dollars. Is that OK?","900 元，可以嗎？",[["I'll take it.","我要買。"],["It's a little expensive.","有點貴。"],["Do you have a discount?","有折扣嗎？"]]]]
+};
+const REACT=[['Nice!','不錯喔！'],['Oh, I see.','喔，我懂了。'],['Cool!','酷！'],['Sounds good!','聽起來不錯！'],['Great!','很棒！']];
+const toHints=a=>a.map(([en,zh])=>({en,zh}));
 // sample：在 Claude 裡打開時才有；undefined=還在連線、null=這裡不能用
 let SAMPLE;
 (window.claude&&claude.use?claude.use('sample'):Promise.resolve(null)).then(s=>{SAMPLE=s||null},()=>{SAMPLE=null}).then(()=>{if(TAB==='chat'&&!RUN&&S.onboard)chat()});
-let CHAT_BUSY=false,CHAT_ERR='',CHAT_OFF=false,DRAFT='';
+let CHAT_BUSY=false,CHAT_ERR='',CHAT_OFF=false,DRAFT='',KEY_MSG='';
+// Emma 用誰回答：Claude 裡的 AI、網站版用自己的 API 金鑰、都沒有就照劇本練習
+function engine(){
+  if(SAMPLE===undefined)return 'wait';
+  if(SAMPLE&&!CHAT_OFF)return 'claude';
+  if(!window.claude&&S.apiKey)return 'key';
+  return 'offline';
+}
 function chatState(){
   if(!S.chat||!TOPICS.find(t=>t.id===S.chat.topic)) newChat(dayTopic().id);
   return S.chat;
 }
-function newChat(id){const t=TOPICS.find(x=>x.id===id);S.chat={topic:id,msgs:[{role:'ai',en:t.open,zh:t.ozh,hints:t.hints.map(([en,zh])=>({en,zh}))}]};CHAT_ERR='';save()}
+function newChat(id){const t=TOPICS.find(x=>x.id===id);S.chat={topic:id,step:0,msgs:[{role:'ai',en:t.open,zh:t.ozh,hints:toHints(t.hints)}]};CHAT_ERR='';save()}
 function rules(t){return `You are Emma, a warm, patient English conversation partner for a Taiwanese adult who is a BEGINNER (CEFR A1-A2). They are restarting English after years of feeling they "can't learn it", so confidence matters more than perfection.
 Topic: ${t.en} (${t.zh}). ${t.role||'You are a friendly new friend chatting casually.'}
 How to reply:
@@ -879,14 +903,52 @@ How to reply:
 Reply with only a JSON object, no other text:
 {"reply":"your English reply","zh":"Traditional Chinese translation of your reply","better":"","better_zh":"Traditional Chinese meaning of better, or empty","fix":"","hints":[{"en":"something simple the learner could say next, max 8 words","zh":"its Traditional Chinese"}]}
 Give exactly 3 hints.`}
+const REPLY_SCHEMA={type:'object',additionalProperties:false,required:['reply','zh','better','better_zh','fix','hints'],properties:{
+  reply:{type:'string'},zh:{type:'string'},better:{type:'string'},better_zh:{type:'string'},fix:{type:'string'},
+  hints:{type:'array',items:{type:'object',additionalProperties:false,required:['en','zh'],properties:{en:{type:'string'},zh:{type:'string'}}}}}};
+// 網站版：用使用者自己的 Claude API 金鑰，從瀏覽器直接呼叫
+async function askWithKey(turns){
+  let res;
+  try{
+    res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
+      'content-type':'application/json','x-api-key':S.apiKey,'anthropic-version':'2026-10-21',
+      'anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-opus-5-5',max_tokens:4000,fallbacks:'default',
+        output_config:{effort:'low',format:{type:'json_schema',schema:REPLY_SCHEMA}},messages:turns})});
+  }catch(e){throw{code:'network'}}
+  if(res.status===401||res.status===403)throw{code:'bad_key'};
+  if(res.status===429)throw{code:'rate_limited'};
+  if(res.status===402)throw{code:'billing'};
+  if(!res.ok){let m='';try{m=(await res.json()).error.message}catch(e){}throw{code:res.status>=500?'busy':'api_error',message:m}}
+  const data=await res.json();
+  if(data.stop_reason==='refusal')throw{code:'refused'};
+  const text=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+  try{return JSON.parse(text)}catch(e){throw{code:'invalid_json'}}
+}
+function offlineReply(c,text){
+  const qs=FOLLOW[c.topic]||[],t=TOPICS.find(x=>x.id===c.topic);
+  const cur=c.step>0?qs[c.step-1]:null,curHints=cur?toHints(cur[2]):toHints(t.hints);
+  if(/[一-鿿]/.test(text)){
+    c.msgs.push({role:'ai',en:"No problem! Let's try it in English. You can tap a hint below.",zh:'沒關係！我們試試用英文說。需要的話點下面的提示。',hints:curHints});return;
+  }
+  const r=REACT[Math.floor(Math.random()*REACT.length)],q=qs[c.step];
+  if(q){c.step++;c.msgs.push({role:'ai',en:r[0]+' '+q[0],zh:r[1]+q[1],hints:toHints(q[2])})}
+  else c.msgs.push({role:'ai',en:"Great job! You did it all in English. Pick a new topic, or chat again tomorrow.",zh:'做得好！你全程都用英文。換個話題，或明天再來聊。',hints:[]});
+}
 async function sendChat(text){
-  const c=chatState(),t=TOPICS.find(x=>x.id===c.topic);
+  const c=chatState(),t=TOPICS.find(x=>x.id===c.topic),eng=engine();
   if(text){c.msgs.push({role:'me',text});DRAFT='';const i=$('#say');if(i)i.value='';touch();S.log[today()]=(S.log[today()]||0)+1;save()}
+  if(eng==='offline'){
+    CHAT_BUSY=true;CHAT_ERR='';chat();
+    await new Promise(r=>setTimeout(r,500));
+    offlineReply(c,text||'');if(c.msgs.length>60)c.msgs=c.msgs.slice(-60);save();
+    CHAT_BUSY=false;speak(c.msgs[c.msgs.length-1].en);if(TAB==='chat'&&!RUN)chat();return;
+  }
   CHAT_BUSY=true;CHAT_ERR='';chat();
   const turns=[{role:'user',content:rules(t)},...c.msgs.slice(-16).map(m=>m.role==='ai'?{role:'assistant',content:m.en}:{role:'user',content:m.text})];
   if(turns[1]&&turns[1].role==='user')turns.splice(1,0,{role:'assistant',content:t.open});
   try{
-    const r=await SAMPLE.json(turns,{modelTier:'quick',cache:false});
+    const r=eng==='key'?await askWithKey(turns):await SAMPLE.json(turns,{modelTier:'quick',cache:false});
     if(!r||typeof r.reply!=='string'||!r.reply.trim())throw{code:'invalid_json'};
     const last=c.msgs[c.msgs.length-1];
     if(last&&last.role==='me'){last.better=String(r.better||'').trim();last.fix=String(r.fix||'').trim();last.bzh=String(r.better_zh||'').trim();if(norm(last.better)===norm(last.text))last.better=''}
@@ -896,7 +958,10 @@ async function sendChat(text){
   }catch(e){
     const code=e&&e.code;
     if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(code))CHAT_OFF=true;
-    else CHAT_ERR=code==='rate_limited'?'今天聊太多了，休息一下再試。':code==='refused'?'Emma 沒辦法回這句，換個說法試試看。':code==='session_expired'?'登入過期了，請重新登入 Claude 後再試。':'連線中斷了，按「再送一次」。';
+    else CHAT_ERR={rate_limited:'今天聊太多了，休息一下再試。',refused:'Emma 沒辦法回這句，換個說法試試看。',session_expired:'登入過期了，請重新登入 Claude 後再試。',
+      bad_key:'API 金鑰不正確或已經失效。請按上面的「移除金鑰」，再重新輸入。',billing:'API 帳戶的額度用完了，請到 Claude Console 加值後再試。',
+      busy:'Claude 現在比較忙，等一下再按「再送一次」。',network:'連不上網路，確認網路後按「再送一次」。',
+      api_error:'Claude 回了錯誤'+(e.message?'：'+e.message:'')+'。'}[code]||'連線中斷了，按「再送一次」。';
   }
   CHAT_BUSY=false;if(TAB==='chat'&&!RUN)chat();
 }
@@ -906,27 +971,57 @@ function saveCard(en,zh){
   const id='c'+Date.now();S.custom.push({id,en,zh:zh||'（聊天中學到的句子）'});S.cards[id]={box:0,due:addDays(1)};save();
 }
 const isSaved=en=>allItems().some(it=>S.cards[it.id]&&norm(it.en)===norm(en));
+function modeCard(eng){
+  if(eng==='claude'||eng==='wait')return '';
+  if(eng==='key')return `<div class="card" style="gap:8px"><p class="small"><b>AI 模式</b>：Emma 用你的 Claude API 金鑰回答，會看懂你說的話並幫你改句子。</p><button class="linkbtn" id="keydel" style="align-self:flex-start">移除金鑰，改回練習模式</button>${KEY_MSG?`<p class="small">${esc(KEY_MSG)}</p>`:''}</div>`;
+  const keyForm=window.claude?'':`<details class="keybox" ${KEY_MSG?'open':''}><summary><b>想讓 Emma 真的看懂你、幫你改句子？</b></summary>
+    <p class="small">網站版沒有內建 AI。你可以填入自己的 Claude API 金鑰：到 <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> 註冊、儲值、建立金鑰（開頭是 sk-ant-）。用多少付多少，聊一句大約台幣幾毛錢。</p>
+    <p class="small mut">金鑰只存在這支手機的瀏覽器裡，直接送到 Anthropic，不會經過其他地方。不要在別人的手機上輸入。</p>
+    <div class="sendbar"><label class="sr" for="keyin">Claude API 金鑰</label><input id="keyin" class="field" type="password" autocomplete="off" placeholder="sk-ant-..."><button class="btn" id="keysave" type="button">儲存</button></div>
+    ${KEY_MSG?`<p class="small" style="color:var(--bad)">${esc(KEY_MSG)}</p>`:''}</details>`;
+  return `<div class="card" style="gap:10px"><h3>現在是練習模式</h3><p class="small mut">Emma 會照固定的劇本問你問題，你可以打字或用說的回答。她看不懂你寫的內容，也不會幫你改句子。${window.claude?'在這個 Claude App 裡，頁面暫時不能使用 AI。':''}</p>${keyForm}</div>`;
+}
+// 聊天輸入框旁的麥克風：說英文，自動變成文字
+function dictate(){
+  const btn=$('#dict'),box=$('#say');if(!btn||!box)return;
+  if(REC){try{REC.stop()}catch(e){}return}
+  try{speechSynthesis.cancel()}catch(e){}
+  let r;try{r=new SR()}catch(e){MIC_BLOCKED=true;btn.hidden=true;return}
+  REC=r;r.lang='en-US';r.interimResults=true;r.continuous=false;
+  const before=box.value.trim();let err='';
+  btn.classList.add('on');box.placeholder='正在聽…說完會自動停';
+  r.onresult=e=>{const t=Array.from(e.results).map(x=>x[0].transcript).join(' ');box.value=(before?before+' ':'')+t};
+  r.onerror=e=>{err=e.error||''};
+  r.onend=()=>{if(REC===r)REC=null;btn.classList.remove('on');box.placeholder='用英文回覆，不會的字可以打中文';
+    if(['not-allowed','service-not-allowed','audio-capture'].includes(err)){MIC_BLOCKED=true;btn.hidden=true;box.placeholder='麥克風被拒絕了，可以直接打字'}};
+  try{r.start()}catch(e){REC=null;btn.classList.remove('on')}
+}
 function chat(){
   if(TAB!=='chat'||RUN)return;
-  const c=chatState(),t=TOPICS.find(x=>x.id===c.topic),today_=dayTopic();
+  const c=chatState(),t=TOPICS.find(x=>x.id===c.topic),today_=dayTopic(),eng=engine();
   const inp=$('#say');if(inp)DRAFT=inp.value;
-  const off=CHAT_OFF||SAMPLE===null, wait=SAMPLE===undefined;
+  const wait=eng==='wait',ai=eng==='claude'||eng==='key';
   const last=c.msgs[c.msgs.length-1];
   const bubble=(m,i)=>m.role==='ai'?`<div class="msg ai"><p class="en">${esc(m.en)}</p>${m.zh?`<details><summary class="small mut">看中文</summary><p class="small">${esc(m.zh)}</p></details>`:''}
       <div class="row"><button class="play" data-say="${esc(m.en)}" aria-label="播放">${ICON_PLAY}</button><button class="play" data-save="${i}" ${isSaved(m.en)?'disabled':''}>${isSaved(m.en)?'已加入複習':'＋加入複習'}</button></div></div>`
     :`<div class="msg me"><p>${esc(m.text)}</p></div>${m.better?`<div class="better"><span class="eyebrow">更自然的說法</span><p class="en" style="font-size:1.1rem">${esc(m.better)}</p>${m.fix?`<p class="small mut">${esc(m.fix)}</p>`:''}<div class="row"><button class="play" data-say="${esc(m.better)}" aria-label="播放">${ICON_PLAY}</button><button class="play" data-saveb="${i}" ${isSaved(m.better)?'disabled':''}>${isSaved(m.better)?'已加入複習':'＋加入複習'}</button></div></div>`:''}`;
-  app.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="min-width:0"><span class="eyebrow">AI 英文聊天 · ${esc(t.zh)}</span><h1>和 Emma 用英文聊天</h1></div></div>
+  app.innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="min-width:0"><span class="eyebrow">${ai?'AI 英文聊天':'英文聊天 · 練習模式'} · ${esc(t.zh)}</span><h1>和 Emma 用英文聊天</h1></div></div>
   <div class="card" style="gap:8px"><p class="small mut">換話題${t.id===today_.id?'':'（今日話題：'+esc(today_.zh)+'）'}</p><div class="swaps topicrow" id="topics">${TOPICS.map(x=>`<button class="chip" data-t="${x.id}" aria-pressed="${x.id===t.id}">${esc(x.zh)}${x.id===today_.id?' ★':''}</button>`).join('')}</div></div>
-  ${off?`<div class="card"><h3>AI 聊天在這裡不能用</h3><p class="mut">${CHAT_OFF?'這個頁面沒有被允許使用 Claude。重新打開頁面時可以再選一次「允許」。':'Emma 是用 Claude 回答的，需要在 Claude App 或 claude.ai 裡打開這個程式才能聊天。其他功能都可以正常使用。'}</p></div>`:''}
+  ${modeCard(eng)}
   <div class="chatlog" id="log">${c.msgs.map(bubble).join('')}${CHAT_BUSY?'<div class="msg ai typing"><span></span><span></span><span></span><span class="sr">Emma 正在輸入</span></div>':''}</div>
   ${CHAT_ERR?`<div class="fb no"><p>${esc(CHAT_ERR)}</p>${last&&last.role==='me'?'<button class="btn ghost" id="retry">再送一次</button>':''}</div>`:''}
-  ${!off&&!CHAT_BUSY&&last&&last.role==='ai'&&last.hints&&last.hints.length?`<div><p class="small mut" style="margin-bottom:6px">不知道說什麼？點一下放進輸入框：</p><div class="opts">${last.hints.map((h,k)=>`<button class="opt hint" data-h="${k}"><span class="en">${esc(h.en)}</span> <span class="small mut">${esc(h.zh)}</span></button>`).join('')}</div></div>`:''}
-  <form class="sendbar" id="sendf"><label class="sr" for="say">用英文回覆 Emma</label><textarea id="say" rows="2" placeholder="${wait?'連線中…':'用英文回覆，不會的字可以打中文'}" ${off||wait?'disabled':''}>${esc(DRAFT)}</textarea><button class="btn" id="send" ${off||wait||CHAT_BUSY?'disabled':''}>送出</button></form>
-  <p class="small mut">小技巧：用手機鍵盤的麥克風說英文，就能練口說。說錯沒關係，Emma 會給你更自然的說法。</p>`;
+  ${!CHAT_BUSY&&last&&last.role==='ai'&&last.hints&&last.hints.length?`<div><p class="small mut" style="margin-bottom:6px">不知道說什麼？點一下放進輸入框：</p><div class="opts">${last.hints.map((h,k)=>`<button class="opt hint" data-h="${k}"><span class="en">${esc(h.en)}</span> <span class="small mut">${esc(h.zh)}</span></button>`).join('')}</div></div>`:''}
+  <form class="sendbar" id="sendf"><label class="sr" for="say">用英文回覆 Emma</label><textarea id="say" rows="2" placeholder="${wait?'連線中…':'用英文回覆，不會的字可以打中文'}" ${wait?'disabled':''}>${esc(DRAFT)}</textarea>${micOK()?`<button type="button" class="mic micsmall" id="dict" aria-label="用說的輸入英文">${ICON_MIC}</button>`:''}<button class="btn" id="send" ${wait||CHAT_BUSY?'disabled':''}>送出</button></form>
+  <p class="small mut">${micOK()?'按麥克風說英文，會自動變成文字。':'小技巧：用手機鍵盤的麥克風說英文，就能練口說。'}${ai?'說錯沒關係，Emma 會給你更自然的說法。':''}</p>`;
   $('#topics').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||CHAT_BUSY)return;newChat(b.dataset.t);chat()};
-  $('#sendf').onsubmit=e=>{e.preventDefault();const v=$('#say').value.trim();if(!v||CHAT_BUSY||off||wait)return;sendChat(v)};
+  $('#sendf').onsubmit=e=>{e.preventDefault();stopMic();const v=$('#say').value.trim();if(!v||CHAT_BUSY||wait)return;sendChat(v)};
   $('#say').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#sendf').requestSubmit()}};
+  const d=$('#dict');if(d)d.onclick=dictate;
   const r=$('#retry');if(r)r.onclick=()=>sendChat();
+  const ks=$('#keysave');if(ks)ks.onclick=()=>{const v=$('#keyin').value.trim();
+    if(!/^sk-ant-\S{10,}$/.test(v)){KEY_MSG='這看起來不像 Claude API 金鑰。金鑰開頭是 sk-ant-，請整串複製貼上。';chat();return}
+    S.apiKey=v;save();KEY_MSG='已儲存。現在 Emma 會用 AI 回答你。';CHAT_ERR='';chat()};
+  const kd=$('#keydel');if(kd)kd.onclick=()=>{delete S.apiKey;save();KEY_MSG='';CHAT_ERR='';chat()};
   app.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const s=$('#say');s.value=last.hints[+b.dataset.h].en;s.focus()});
   app.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{const m=c.msgs[+b.dataset.save];saveCard(m.en,m.zh);chat()});
   app.querySelectorAll('[data-saveb]').forEach(b=>b.onclick=()=>{const m=c.msgs[+b.dataset.saveb];saveCard(m.better,m.bzh||(/[一-鿿]/.test(m.text)?m.text:''));chat()});
